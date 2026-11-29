@@ -37,9 +37,38 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
         with:
-          tool: cargo-nextest@0.9.150,cargo-deny@0.20.2
+          tool: cargo-nextest@0.9.150,cargo-deny@0.20.2,cargo-machete@0.10.1,typos@1.52.2
       - name: Linux GUI build deps
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libgtk-3-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev
-      - name: Gates (fmt, clippy, layers, tests incl. headless GUI, deny)
+      - name: Gates (fmt, typos, machete, clippy, layers, tests incl. headless GUI, doc, deny)
         run: cargo xtask ci
+
+  # The oldest Rust the crates declare (`rust-version` in Cargo.toml). The gate above uses stable
+  # only, so without this a newer language or std feature, or a dependency raising its own MSRV,
+  # would break the declared version silently.
+  msrv:
+    name: MSRV (rust-version)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read rust-version from Cargo.toml
+        id: msrv
+        run: |
+          set -euo pipefail
+          v=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
+          if [ -z "$v" ]; then echo "no rust-version in Cargo.toml"; exit 1; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: ${{ steps.msrv.outputs.version }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: msrv
+      - name: Linux GUI build deps
+        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libgtk-3-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev
+      - name: cargo check on the MSRV
+        run: cargo check --workspace --all-targets --locked
