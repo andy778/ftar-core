@@ -1,7 +1,8 @@
 name: Fuzzing
 
 # ClusterFuzzLite runs the cargo-fuzz targets in fuzz/ (see fuzz/README.md).
-# * pull requests: fuzz the change for 5 minutes, with AddressSanitizer
+# * pull requests: fuzz the change for 5 minutes, with AddressSanitizer (skipped, and passing,
+#   when the PR changes no Rust code, manifest or fuzz setup)
 # * weekly / manual: a longer batch run
 on:
   pull_request:
@@ -20,8 +21,28 @@ jobs:
   fuzz:
     name: ClusterFuzzLite (${{ github.event_name == 'pull_request' && 'code-change' || 'batch' }})
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # list the PR's changed files
     steps:
+      # Required check: a `paths:` filter would leave it pending and block the merge, so the job
+      # always runs and skips the work when a pull request changes nothing that can be fuzzed.
+      - name: Does the change touch code that is fuzzed?
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != "pull_request" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          files=$(gh api --paginate "repos/${REPO}/pulls/${PR}/files" --jq '.[].filename')
+          if grep -qE '\.rs$|(^|/)Cargo\.(toml|lock)$|^fuzz/|^\.clusterfuzzlite/|^\.github/workflows/cflite\.yml$' <<< "$files"; then code=true; else code=false; fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ "$code" = true ] || echo "No Rust code, Cargo manifest or fuzz setup changed: skipped." >> "$GITHUB_STEP_SUMMARY"
       - name: Build fuzzers
+        if: steps.changes.outputs.code == 'true'
         id: build
         uses: google/clusterfuzzlite/actions/build_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
         with:
@@ -29,6 +50,7 @@ jobs:
           sanitizer: address
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Run fuzzers
+        if: steps.changes.outputs.code == 'true'
         uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}

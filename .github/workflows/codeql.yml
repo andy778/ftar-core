@@ -25,20 +25,41 @@ jobs:
       contents: read
       security-events: write # upload results to code scanning
       actions: read
+      pull-requests: read # list the PR's changed files
     strategy:
       fail-fast: false
       matrix:
         language: [rust, actions]
     steps:
+      # Required check: a `paths:` filter would leave it pending and block the merge, so the job
+      # always runs and skips the work when a pull request changes nothing that CodeQL analyses.
+      - name: Does the change touch Rust code?
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          LANGUAGE: ${{ matrix.language }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != "pull_request" ] || [ "$LANGUAGE" != "rust" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          files=$(gh api --paginate "repos/${REPO}/pulls/${PR}/files" --jq '.[].filename')
+          if grep -qE '\.rs$|(^|/)Cargo\.(toml|lock)$|^\.github/workflows/codeql\.yml$' <<< "$files"; then code=true; else code=false; fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ "$code" = true ] || echo "No Rust code or Cargo manifest changed: skipped." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.changes.outputs.code == 'true'
         with:
           persist-credentials: false
       - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        if: steps.changes.outputs.code == 'true'
         with:
           languages: ${{ matrix.language }}
           # Both languages are analysed from source; no cargo build needed.
           build-mode: none
           queries: security-extended
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        if: steps.changes.outputs.code == 'true'
         with:
           category: /language:${{ matrix.language }}
