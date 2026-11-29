@@ -23,6 +23,13 @@ cognitive_complexity = "warn"
 # Functions over the line limit in clippy.toml: split them into named steps.
 too_many_lines = "warn"
 
+# Release binaries (ftar, ftar-gui): smaller and faster. Thin LTO and one codegen unit trade build
+# time for speed; strip drops debug info but keeps symbol names, so a backtrace still names functions.
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
+
 [profile.dev]
 debug = "line-tables-only"
 

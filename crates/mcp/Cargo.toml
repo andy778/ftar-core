@@ -1,6 +1,8 @@
 [package]
 name = "ftar-mcp"
 version.workspace = true
+rust-version.workspace = true
+repository.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "Model Context Protocol server over the ftar automation tools (stdio, JSON-RPC 2.0)"

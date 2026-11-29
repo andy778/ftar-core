@@ -10,8 +10,104 @@
 [![License](https://img.shields.io/github/license/andy778/ftar-core?cacheSeconds=300)](LICENSE)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/andy778/ftar-core/badge)](https://scorecard.dev/viewer/?uri=github.com/andy778/ftar-core)
 
-Rust port of the [OpenFTA](https://github.com/luyangshang/OpenFTA) fault tree analysis engine (unmaintained since 2013).
-Java 21 baseline of the original: <https://github.com/andy778/OpenFTA/tree/dev>.
+**ftar is a fault tree analysis tool: draw how a system can fail, and get the minimal cut sets and the
+probability of the failure.** It is a Rust port of [OpenFTA](https://github.com/luyangshang/OpenFTA)
+(unmaintained since 2013), opens its `.fta`/`.ped` files and gives the same results, and runs as a desktop app,
+a command line tool and an MCP server for AI agents, on Linux, Windows and macOS.
+
+![ftar's main window: the theatre example tree on the canvas, the probability analysis on the right](docs/images/gui.png)
+
+**[Download the latest release](https://github.com/andy778/ftar-core/releases/latest)** ·
+[User guide](docs/USER-GUIDE.md) · [How it is verified](docs/VERIFICATION.md) · [Architecture](docs/architecture.md)
+
+## What is fault tree analysis?
+
+A fault tree starts from one unwanted event at the top and breaks it down, through **AND** and **OR** gates, into
+the basic failures that cause it. Each basic event has a probability. From the tree, ftar works out:
+
+- **Minimal cut sets**: the smallest combinations of basic failures that cause the top event.
+- **Top event probability**: exact (inclusion-exclusion) with upper and lower bounds, or by Monte Carlo simulation.
+- **Importance**: how much each basic event contributes to the top event.
+
+Take OpenFTA's own example, the power supply to an operating theatre. Power is lost only when the mains fails
+**and** the backup does not take over; the backup fails when its generator **or** its relay fails:
+
+<p align="center"><img src="docs/images/theatre.svg" alt="Fault tree: Electrical power to operating theatre fails = AND of Mains power fails (0.03) and Backup generator fails to start, which is OR of Backup generator relay fails (0.05) and Backup generator fails (0.02)" width="420"></p>
+
+```console
+$ ftar cutsets theatre.fta
+2 minimal cut sets
+   1  GEN_FAIL MAINS_FAIL
+   2  MAINS_FAIL RELAY_FAIL
+
+$ ftar prob theatre.fta
+...
+Exact value : 2.0643378107574753E-3
+
+Primary event analysis:
+ Event           Failure contrib.     Importance
+ GEN_FAIL        5.940398007973424E-4 28.78%
+ MAINS_FAIL      2.0940398007973423E-3 101.44%
+ RELAY_FAIL      1.5E-3               72.66%
+```
+
+So the theatre loses power with probability about 0.2%, and the mains is in every way it can happen.
+
+## What you get
+
+| | |
+|---|---|
+| **Desktop app** (`ftar-gui`) | Draw and edit trees with OpenFTA's symbols, edit the primary event database, run every analysis, view and print reports, export PNG/SVG, page setup and print preview. Menus and shortcuts follow OpenFTA ([GUI-PARITY.md](docs/GUI-PARITY.md)). |
+| **Command line** (`ftar`) | `cutsets`, `prob`, `mc`, `time`, `draw`, `convert`, `bundle`: scriptable, for CI pipelines and batch runs. |
+| **AI agents** (`ftar mcp`) | An MCP server and JSON tools, so an agent can build, analyse and draw trees ([mcp.md](docs/mcp.md)). |
+| **Files** | OpenFTA's `.fta` + `.ped`, and `.ftt`, a plain-text format you can write by hand and diff, also read and written by [PFTA](https://github.com/public-fta/pfta) ([TEXT-FORMAT.md](docs/TEXT-FORMAT.md)). |
+| **Time-dependent analysis** | PFTA's q(t), ω(t) and rate over time with uncertainty bands and importance measures. |
+
+## Can I trust the numbers?
+
+ftar was checked against the original, not just ported:
+
+- A native build of OpenFTA's C core (`tools/openfta-native/`) wrote reports for every example tree.
+  ftar's cut sets reports are **identical**, and its probability reports agree to float precision.
+- A brute-force oracle evaluates each tree by truth table and is compared with the analysis on generated trees.
+- Every input is treated as untrusted: no `unsafe`, no panics on bad files, parsers fuzzed on every pull request,
+  mutation testing and coverage tracked (badges above).
+
+Details and the known differences from OpenFTA: [docs/VERIFICATION.md](docs/VERIFICATION.md).
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    files[".fta + .ped<br/>.ftt"] --> core
+    subgraph crates [headless libraries]
+        core["ftar-core<br/>parse, cut sets,<br/>probability, Monte Carlo"]
+        render["ftar-render<br/>draw, print"]
+        auto["ftar-automation<br/>JSON tools"]
+        mcp["ftar-mcp<br/>MCP server"]
+    end
+    core --> render
+    core --> auto
+    render --> auto
+    auto --> mcp
+    mcp --> cli["ftar<br/>command line,<br/>ftar mcp for AI agents"]
+    core --> gui["ftar-gui<br/>desktop app"]
+    render --> gui
+```
+
+All logic lives in headless crates; the CLI, GUI and MCP server are thin frontends over them
+([architecture.md](docs/architecture.md)).
+
+## Install
+
+Download the archive for your platform from the [latest release](https://github.com/andy778/ftar-core/releases/latest)
+and unpack it; it holds `ftar` and `ftar-gui`. Every file is signed (see [Verifying a download](#verifying-a-download)).
+
+Or build from source with a recent stable Rust:
+
+```sh
+cargo run --release -p ftar-gui -- crates/core/tests/data/theatre.fta
+```
 
 ## Usage
 
@@ -22,11 +118,15 @@ cargo run --release -p ftar-cli -- mc crates/core/tests/data/theatre.fta --trial
 cargo run --release -p ftar-cli -- prob crates/core/tests/data/text/theatre.ftt   # the text format
 cargo run --release -p ftar-cli -- convert theatre.fta theatre.ftt                # .fta + .ped <-> .ftt
 cargo run --release -p ftar-cli -- time crates/core/tests/data/text/pumps.ftt     # q, ω and rate over time (PFTA)
+cargo run --release -p ftar-cli -- draw crates/core/tests/data/theatre.fta theatre.svg
 ```
 
-Commands: `info`, `cutsets`, `prob`, `mc`, `convert`, `time`; options `--order --terms --time --trials --seed`.
+Commands: `info`, `cutsets`, `prob`, `mc`, `time`, `draw`, `convert`, `bundle`, `unbundle`, `tools`, `call`, `run`,
+`mcp`; options `--order --terms --time --trials --seed`. `ftar` with no arguments prints the full help.
 
-## Status
+Java 21 baseline of the original: <https://github.com/andy778/OpenFTA/tree/dev>.
+
+## Status in detail
 
 - [x] `.fta` tree and `.ped` primary-event database parsers
 - [x] Transfer-in / transfer-out trees (multi-file), cycle detection

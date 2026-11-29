@@ -1,6 +1,8 @@
 [package]
 name = "ftar-automation"
 version.workspace = true
+rust-version.workspace = true
+repository.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "Headless JSON tool catalogue over ftar-core, for scripts, agents and MCP"

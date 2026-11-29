@@ -7,12 +7,12 @@
 //! Each gate's minimal cut sets come from ftar's cut-set engine (so the
 //! OpenFTA gate types work too), with `True` events removed from them and
 //! sets with a `False` event dropped. Gate quantities use the expansions in
-//! [`compute`], truncated by `computational_order` and
+//! `compute`, truncated by `computational_order` and
 //! `computational_tolerance`.
 //!
 //! Sampling follows PFTA: every event draws its own samples, also when it
 //! shares a `Model`, and every time gets fresh samples. The generator is
-//! ftar's ([`sample`]), so sampled numbers match PFTA's in distribution, not
+//! ftar's (`sample`), so sampled numbers match PFTA's in distribution, not
 //! one by one; point values give the same numbers.
 
 mod compute;
