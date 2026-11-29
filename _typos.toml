@@ -1,0 +1,16 @@
+# typos (`cargo xtask typos`): spelling in code, comments and docs. Words here are accepted.
+
+[default]
+extend-ignore-re = [
+  # "AND-ed" and "PNG"s, which typos splits into words it does not know.
+  "ANDed",
+  "PNGs",
+  # OpenFTA's own spelling (MonteCarloSimulation.c:325), kept so reports match it byte for byte.
+  "probabilties are 0\\.0",
+]
+
+[default.extend-words]
+# AND gates, plural (and `ors` alongside).
+ands = "ands"
+# OpenFTA's names, e.g. `calc_bas_parms`.
+parms = "parms"

@@ -287,20 +287,20 @@ pub fn wrap(text: &str, width: usize, max_lines: usize) -> Vec<String> {
     for word in text.split_whitespace() {
         let mut word: Vec<char> = word.chars().collect();
         loop {
-            let clen = cur.chars().count();
-            let room = if clen == 0 {
+            let char_len = cur.chars().count();
+            let room = if char_len == 0 {
                 width
             } else {
-                width.saturating_sub(clen + 1)
+                width.saturating_sub(char_len + 1)
             };
-            if word.len() <= room || (clen == 0 && word.len() <= width) {
-                if clen > 0 {
+            if word.len() <= room || (char_len == 0 && word.len() <= width) {
+                if char_len > 0 {
                     cur.push(' ');
                 }
                 cur.extend(word.iter());
                 break;
             }
-            if clen > 0 {
+            if char_len > 0 {
                 lines.push(std::mem::take(&mut cur));
                 continue;
             }
