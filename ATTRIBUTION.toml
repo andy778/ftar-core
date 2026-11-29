@@ -1,0 +1,11 @@
+# Binary and image assets in this repository, with their origin and licence (AGENTS.md §1).
+
+[[asset]]
+path = "docs/images/gui.png"
+origin = "Screenshot of ftar-gui showing OpenFTA's example tree crates/core/tests/data/theatre.fta"
+licence = "GPL-2.0-or-later"
+
+[[asset]]
+path = "docs/images/theatre.svg"
+origin = "Drawn by `ftar draw` from OpenFTA's example tree crates/core/tests/data/theatre.fta"
+licence = "GPL-2.0-or-later"
