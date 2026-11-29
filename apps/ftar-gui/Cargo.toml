@@ -1,6 +1,8 @@
 [package]
 name = "ftar-gui"
 version.workspace = true
+rust-version.workspace = true
+repository.workspace = true
 edition.workspace = true
 description = "egui front end for ftar-core"
 license.workspace = true

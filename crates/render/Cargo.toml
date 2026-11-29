@@ -1,6 +1,8 @@
 [package]
 name = "ftar-render"
 version.workspace = true
+rust-version.workspace = true
+repository.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "Headless drawing of fault trees: SVG, PNG and printable HTML"
