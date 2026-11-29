@@ -1,6 +1,8 @@
 [package]
 name = "ftar-core"
 version.workspace = true
+rust-version.workspace = true
+repository.workspace = true
 edition.workspace = true
 description = "Fault tree analysis core: a Rust port of the OpenFTA engine"
 license.workspace = true

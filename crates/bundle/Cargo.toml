@@ -1,6 +1,8 @@
 [package]
 name = "ftar-bundle"
 version.workspace = true
+rust-version.workspace = true
+repository.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "Zip bundles of a tree with its database, transfer-in trees and reports, for bug reports"

@@ -36,6 +36,12 @@ cargo test -p ftar-core                                            # one crate w
 cargo xtask ci                                                     # all gates, before every commit
 ```
 
+`cargo xtask ci` runs, in order: `fmt`, `typos` (spelling; accepted words in [_typos.toml](_typos.toml)),
+`machete` (unused dependencies), `clippy`, `layers`, `test`, `doc` (rustdoc with `-D warnings`) and
+`deny`. Builds use `--locked`, so commit `Cargo.lock` with the manifest change. typos, cargo-machete and
+cargo-deny are skipped locally when not installed and required in CI:
+`cargo install typos-cli cargo-machete cargo-deny --locked`.
+
 Orientation: [docs/architecture.md](docs/architecture.md) (layers and crates),
 [docs/VERIFICATION.md](docs/VERIFICATION.md) (what is proven equal to OpenFTA), [docs/mcp.md](docs/mcp.md)
 (automation and the MCP server). Fuzzing is described in [fuzz/README.md](fuzz/README.md).
