@@ -17,7 +17,7 @@
 
 use std::collections::HashMap;
 
-use crate::analysis::{minimal_cut_sets, CutSet};
+use crate::analysis::{CutSet, minimal_cut_sets};
 use crate::error::{Error, Result};
 use crate::model::{PrimaryEventDb, Tree};
 

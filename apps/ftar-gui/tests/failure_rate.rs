@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use eframe::egui::vec2;
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::{Harness, kittest::Queryable};
 use ftar_gui::{App, Tab};
 
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/core/tests/data");
@@ -81,7 +81,7 @@ fn close(a: f64, b: f64) -> bool {
 #[test]
 fn failure_rate_flag_changes_the_probability_analysis() {
     // cut sets {GEN, MAINS} and {MAINS, RELAY}: MAINS 0.03, RELAY 0.05
-    let exact = |gen: f64| 0.03 * gen + 0.0015 - 0.03 * 0.05 * gen;
+    let exact = |generator: f64| 0.03 * generator + 0.0015 - 0.03 * 0.05 * generator;
     let off = top_probability(false, 100.0);
     assert!(close(off, exact(0.02)), "{off}");
     assert!(close(top_probability(false, 1.0), off), "unit time ignored");

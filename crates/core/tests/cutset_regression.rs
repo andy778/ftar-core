@@ -8,7 +8,7 @@
 
 use std::collections::BTreeSet;
 
-use ftar_core::analysis::{minimal_cut_sets, minimal_cut_sets_limited, CutSet};
+use ftar_core::analysis::{CutSet, minimal_cut_sets, minimal_cut_sets_limited};
 use ftar_core::model::{EventType, Node, Tree};
 
 type Old = BTreeSet<String>;
@@ -212,8 +212,9 @@ fn mixed_trees_match_original_algorithm() {
 #[test]
 fn results_are_sorted_by_order_then_name() {
     let cs = minimal_cut_sets(&mixed(7)).unwrap();
-    assert!(cs
-        .windows(2)
-        .all(|w| (w[0].len(), &w[0]) < (w[1].len(), &w[1])));
+    assert!(
+        cs.windows(2)
+            .all(|w| (w[0].len(), &w[0]) < (w[1].len(), &w[1]))
+    );
     let _: &[CutSet] = &cs;
 }

@@ -6,12 +6,12 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Display;
 
 use super::ast::{
-    err, valid_id, Ast, EventDef, EventModel, GateDef, GateType, Model, ModelDef, Param, Props,
-    Rate,
+    Ast, EventDef, EventModel, GateDef, GateType, Model, ModelDef, Param, Props, Rate, err,
+    valid_id,
 };
 use crate::database::validate_event;
 use crate::error::{Error, Result};
-use crate::model::{EventType, Node, PrimaryEvent, PrimaryEventDb, Tree, MAX_DEPTH};
+use crate::model::{EventType, MAX_DEPTH, Node, PrimaryEvent, PrimaryEventDb, Tree};
 
 /// Most nodes a text file may expand to. A gate used by several others is
 /// copied into each of them, and a VOTE gate into each combination of its
@@ -199,7 +199,7 @@ pub(crate) fn gate_children(t: GateType, gate_id: &str, inputs: Vec<Node>) -> Re
             return Err(unsupported(format!(
                 "VOTE({k}) over {} inputs is always true or never true",
                 inputs.len()
-            )))
+            )));
         }
         GateType::Vote(1) => vec![leaf(EventType::Or, gate_id, None, inputs)],
         GateType::Vote(k) if k == inputs.len() => {
@@ -329,10 +329,10 @@ fn event_parts(
     e: &EventDef,
     models: &[ModelDef],
 ) -> Result<(Option<PrimaryEvent>, Option<EventExtra>)> {
-    if let Some(EventModel::Shared(m)) = &e.model {
-        if !models.iter().any(|d| d.id == *m) {
-            return Err(err(e.line, format!("no model `{m}`")));
-        }
+    if let Some(EventModel::Shared(m)) = &e.model
+        && !models.iter().any(|d| d.id == *m)
+    {
+        return Err(err(e.line, format!("no model `{m}`")));
     }
     let value = e
         .model
@@ -594,10 +594,10 @@ impl<'a> Writer<'a> {
         let [g] = kids else { return None };
         let mut found: Vec<Option<&Node>> = vec![None; names.len()];
         let mut visit = |c: &'a Node| {
-            if let Some(i) = names.iter().position(|x| *x == c.id) {
-                if let Some(slot) = found.get_mut(i) {
-                    slot.get_or_insert(c);
-                }
+            if let Some(i) = names.iter().position(|x| *x == c.id)
+                && let Some(slot) = found.get_mut(i)
+            {
+                slot.get_or_insert(c);
             }
         };
         g.children.iter().for_each(&mut visit);
@@ -687,7 +687,7 @@ impl<'a> Writer<'a> {
                         return Err(unsupported(format!(
                             "event `{}` appears with different types",
                             c.id
-                        )))
+                        )));
                     }
                     Some(_) => {}
                     None => {
@@ -835,13 +835,13 @@ fn check_references(ast: &Ast) -> Result<()> {
         }
     }
     for e in &ast.events {
-        if let Some(EventModel::Shared(m)) = &e.model {
-            if !ast.models.iter().any(|d| d.id == *m) {
-                return Err(unsupported(format!(
-                    "event `{}` uses unknown model `{m}`",
-                    e.id
-                )));
-            }
+        if let Some(EventModel::Shared(m)) = &e.model
+            && !ast.models.iter().any(|d| d.id == *m)
+        {
+            return Err(unsupported(format!(
+                "event `{}` uses unknown model `{m}`",
+                e.id
+            )));
         }
     }
     Ok(())

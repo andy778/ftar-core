@@ -46,11 +46,12 @@ fn tools_lists_json_catalogue() {
     let (ok, out) = ftar(&["tools"]);
     assert!(ok);
     let v: serde_json::Value = serde_json::from_str(&out).unwrap();
-    assert!(v
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|t| t["name"] == "analysis_cutsets"));
+    assert!(
+        v.as_array()
+            .unwrap()
+            .iter()
+            .any(|t| t["name"] == "analysis_cutsets")
+    );
 }
 
 #[test]
@@ -101,7 +102,7 @@ mod mcp {
     use std::io::{BufRead, BufReader, Write};
     use std::process::{Command, Stdio};
 
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
 
     use super::DATA;
 

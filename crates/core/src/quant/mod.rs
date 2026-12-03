@@ -488,13 +488,13 @@ pub fn analyse(ast: &Ast, opts: &QuantOptions) -> Result<QuantReport> {
 /// here: the cut-set engine refuses one that is not inlined.)
 fn check_models(terms: &[Term], ast: &Ast) -> Result<()> {
     for e in terms.iter().flatten() {
-        if let Some(ev) = ast.events.get(*e as usize) {
-            if ev.model.is_none() {
-                return Err(Error::Parse(format!(
-                    "event `{}` has no probability or model",
-                    ev.id
-                )));
-            }
+        if let Some(ev) = ast.events.get(*e as usize)
+            && ev.model.is_none()
+        {
+            return Err(Error::Parse(format!(
+                "event `{}` has no probability or model",
+                ev.id
+            )));
         }
     }
     Ok(())

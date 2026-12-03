@@ -5,7 +5,7 @@
 use std::path::Path;
 
 use eframe::egui::{self, Pos2, Rect, Sense, Stroke, Vec2};
-use ftar_core::quant::{analyse_document, tsv, GateResult, QuantOptions, QuantReport, Series};
+use ftar_core::quant::{GateResult, QuantOptions, QuantReport, Series, analyse_document, tsv};
 
 use crate::App;
 
@@ -148,10 +148,9 @@ impl App {
         if let Some(dir) = crate::desktop::FileDialog::new()
             .set_title("Folder for the time analysis tables")
             .pick_folder()
+            && let Err(e) = self.export_time_tables(&dir)
         {
-            if let Err(e) = self.export_time_tables(&dir) {
-                self.error = Some(e);
-            }
+            self.error = Some(e);
         }
     }
 

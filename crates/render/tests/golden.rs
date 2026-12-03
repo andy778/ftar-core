@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use ftar_core::edit::new_node;
 use ftar_core::project::Project;
 use ftar_core::{EventType, PrimaryEventDb, Tree};
-use ftar_render::{tree_scene, SceneOptions};
+use ftar_render::{SceneOptions, tree_scene};
 
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../core/tests/data");
 

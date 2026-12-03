@@ -12,8 +12,8 @@
 
 use std::io::{self, BufRead, Read, Write};
 
-use ftar_automation::{tools, Session};
-use serde_json::{json, Map, Value};
+use ftar_automation::{Session, tools};
+use serde_json::{Map, Value, json};
 
 pub const SERVER_NAME: &str = "ftar";
 /// Protocol revisions this server speaks, newest first.

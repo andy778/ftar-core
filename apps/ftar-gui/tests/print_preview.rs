@@ -5,8 +5,8 @@ use std::path::PathBuf;
 
 use eframe::egui::vec2;
 use egui_kittest::{
-    kittest::{NodeT, Queryable},
     Harness,
+    kittest::{NodeT, Queryable},
 };
 use ftar_gui::App;
 use ftar_render::{Fit, Orientation, PageSize};
@@ -82,10 +82,11 @@ fn menu_item_is_disabled_without_a_tree() {
     h.run();
     h.get_by_label("File").click();
     h.run();
-    assert!(h
-        .get_by_label("Page setup and print preview...")
-        .accesskit_node()
-        .is_disabled());
+    assert!(
+        h.get_by_label("Page setup and print preview...")
+            .accesskit_node()
+            .is_disabled()
+    );
 }
 
 /// A harness with the preview open on theatre split over A5 sheets at 200 %.

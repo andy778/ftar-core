@@ -5,8 +5,8 @@ use std::path::PathBuf;
 
 use eframe::egui::vec2;
 use egui_kittest::{
-    kittest::{NodeT, Queryable},
     Harness,
+    kittest::{NodeT, Queryable},
 };
 use ftar_gui::{App, Tab};
 
@@ -41,12 +41,13 @@ fn validate_reports_a_clean_tree() {
     h.get_by_label("Validate").click();
     h.run();
     assert!(h.state().validate_open);
-    assert!(h
-        .state()
-        .status
-        .as_deref()
-        .unwrap()
-        .contains("no structural problems"));
+    assert!(
+        h.state()
+            .status
+            .as_deref()
+            .unwrap()
+            .contains("no structural problems")
+    );
     h.get_by_label("No structural problems found.");
 }
 
@@ -100,8 +101,10 @@ fn analysis_menu_shows_each_analysis_and_is_disabled_without_a_tree() {
     empty.run();
     empty.get_by_label("Analysis").click();
     empty.run();
-    assert!(empty
-        .get_by_label("Validate")
-        .accesskit_node()
-        .is_disabled());
+    assert!(
+        empty
+            .get_by_label("Validate")
+            .accesskit_node()
+            .is_disabled()
+    );
 }

@@ -4,13 +4,13 @@ use eframe::egui::{
     self, Align2, Color32, FontId, Key, Modifiers, Pos2, Rect, Sense, Shape, Stroke, Vec2,
     ViewportCommand,
 };
+use ftar_core::EventType;
 use ftar_core::montecarlo::Method;
 use ftar_core::report::ReportKind;
-use ftar_core::EventType;
 
 use crate::app::{App, Pending, Tab};
-use ftar_render::scene::{tree_scene, triangulate, Anchor, Prim, Rgb, Scene, SceneOptions};
 use ftar_render::Preferences;
+use ftar_render::scene::{Anchor, Prim, Rgb, Scene, SceneOptions, tree_scene, triangulate};
 
 const GATES: &[EventType] = &[
     EventType::And,
@@ -658,19 +658,19 @@ impl App {
 
     /// Report > Print: open the browser's print dialog for a saved report.
     pub(crate) fn print_report_now(&mut self, kind: ReportKind) {
-        if let Ok(path) = self.prepare_report_print(kind) {
-            if let Err(e) = open_with_default_app(&path, &self.prefs.browser) {
-                self.error = Some(format!("could not open the print page: {e}"));
-            }
+        if let Ok(path) = self.prepare_report_print(kind)
+            && let Err(e) = open_with_default_app(&path, &self.prefs.browser)
+        {
+            self.error = Some(format!("could not open the print page: {e}"));
         }
     }
 
     /// Open the browser's print dialog for the tree (and report).
     pub(crate) fn print_now(&mut self) {
-        if let Ok(path) = self.prepare_print() {
-            if let Err(e) = open_with_default_app(&path, &self.prefs.browser) {
-                self.error = Some(format!("could not open the print page: {e}"));
-            }
+        if let Ok(path) = self.prepare_print()
+            && let Err(e) = open_with_default_app(&path, &self.prefs.browser)
+        {
+            self.error = Some(format!("could not open the print page: {e}"));
         }
     }
 
@@ -810,10 +810,10 @@ impl App {
                     Stroke::new(2.0, Color32::from_rgb(0, 120, 215)),
                     egui::StrokeKind::Inside,
                 );
-                if resp.clicked() || resp.dragged() {
-                    if let Some(p) = resp.interact_pointer_pos() {
-                        target = Some((p - origin) / z);
-                    }
+                if (resp.clicked() || resp.dragged())
+                    && let Some(p) = resp.interact_pointer_pos()
+                {
+                    target = Some((p - origin) / z);
                 }
             });
         if let Some(w) = target {

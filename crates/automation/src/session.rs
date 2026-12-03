@@ -4,7 +4,7 @@ use std::path::{Component, Path, PathBuf};
 
 use ftar_core::edit::History;
 use ftar_core::{PrimaryEventDb, Tree};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 /// Structured tool failure.
 #[derive(Debug, Clone, PartialEq)]

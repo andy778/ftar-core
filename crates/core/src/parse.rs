@@ -9,7 +9,7 @@
 //! where the NUL byte stands for "no value".
 
 use crate::error::{Error, Result};
-use crate::model::{EventType, Node, PrimaryEvent, PrimaryEventDb, Tree, MAX_DEPTH};
+use crate::model::{EventType, MAX_DEPTH, Node, PrimaryEvent, PrimaryEventDb, Tree};
 
 struct Cursor<'a> {
     b: &'a [u8],

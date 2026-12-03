@@ -18,10 +18,10 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 use ftar_core::analysis::{
-    minimal_cut_sets, minimal_cut_sets_limited, probability_report, CutSet, ProbabilityOptions,
+    CutSet, ProbabilityOptions, minimal_cut_sets, minimal_cut_sets_limited, probability_report,
 };
 use ftar_core::model::{EventType, Node};
-use ftar_core::montecarlo::{simulate, Method, MonteCarloOptions};
+use ftar_core::montecarlo::{Method, MonteCarloOptions, simulate};
 use ftar_core::parse::parse_fta;
 use ftar_core::project::Project;
 
@@ -219,11 +219,7 @@ type ProbMap = HashMap<String, (f64, bool)>;
 /// P(failure within `t`): the value itself, or 1 - e^(-rate t) for `L` events.
 fn eff(p: &ProbMap, id: &str, t: f64) -> f64 {
     let (v, l) = p[id];
-    if l {
-        1.0 - (-v * t).exp()
-    } else {
-        v
-    }
+    if l { 1.0 - (-v * t).exp() } else { v }
 }
 
 fn close(a: f64, b: f64, what: &str, label: &str) {
@@ -677,7 +673,7 @@ fn random_trees_monte_carlo_agrees_with_truth_table() {
 /// (docs/VERIFICATION.md item 21).
 #[test]
 fn edge_probability_trees_stay_finite() {
-    use ftar_core::report::{generate, ReportKind, ReportParams};
+    use ftar_core::report::{ReportKind, ReportParams, generate};
     let mut checked = 0;
     for seed in 0..300u64 {
         let c = random_case_with(0xED6E_0000 + seed, &format!("edge_{seed}"), true);
@@ -786,9 +782,9 @@ fn theatre_numbers_by_hand() {
     // TOP = AND(MAINS_FAIL, OR(RELAY_FAIL, GEN_FAIL)); GEN_FAIL is a rate event.
     let p = Project::load(data("theatre.fta")).unwrap();
     for t in [1.0, 2.5] {
-        let gen = 1.0 - (-0.02f64 * t).exp();
+        let generator = 1.0 - (-0.02f64 * t).exp();
         let (m, r) = (0.03, 0.05);
-        let exact = m * (r + gen - r * gen);
+        let exact = m * (r + generator - r * generator);
         let rep = probability_report(
             &p.tree,
             &p.db,
@@ -802,13 +798,13 @@ fn theatre_numbers_by_hand() {
         let imp = |id: &str| rep.events.iter().find(|e| e.id == id).unwrap().clone();
         close(
             imp("MAINS_FAIL").contribution,
-            m * r + m * gen,
+            m * r + m * generator,
             "MAINS contribution",
             "hand",
         );
         close(
             imp("GEN_FAIL").contribution,
-            m * gen,
+            m * generator,
             "GEN contribution",
             "hand",
         );
@@ -906,7 +902,7 @@ fn nesting_depth_body() {
 
     // Edits cannot build a deeper tree either. The OR gate at level
     // MAX_DEPTH - 2 sits at a path of MAX_DEPTH - 3 zeros.
-    use ftar_core::edit::{append_child, new_node, EditError};
+    use ftar_core::edit::{EditError, append_child, new_node};
     let mut t = parse_fta(chain(MAX_DEPTH, "B L 0").as_bytes()).unwrap();
     let gate = vec![0; MAX_DEPTH - 3];
     assert_eq!(
@@ -948,11 +944,13 @@ fn confined_load_ignores_files_outside_the_root() {
     )
     .unwrap();
     let opts = LoadOptions::confined(&root).unwrap();
-    assert!(Project::load_with(root.join("t.fta"), &opts)
-        .unwrap()
-        .db
-        .events
-        .is_empty());
+    assert!(
+        Project::load_with(root.join("t.fta"), &opts)
+            .unwrap()
+            .db
+            .events
+            .is_empty()
+    );
     // unconfined, the database is found as before
     assert_eq!(
         Project::load(root.join("t.fta")).unwrap().db.events.len(),

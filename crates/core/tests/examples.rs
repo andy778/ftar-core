@@ -52,8 +52,8 @@ fn transfer_trees_report_unsupported() {
     assert!(minimal_cut_sets(&t).is_err());
 }
 
-use ftar_core::analysis::{probability_report, ProbabilityOptions};
-use ftar_core::montecarlo::{simulate, MonteCarloOptions};
+use ftar_core::analysis::{ProbabilityOptions, probability_report};
+use ftar_core::montecarlo::{MonteCarloOptions, simulate};
 use ftar_core::project::Project;
 
 fn data(name: &str) -> String {
@@ -80,9 +80,9 @@ fn theatre_exact_probability_uses_unit_time_for_rates() {
     let p = Project::load(data("theatre.fta")).unwrap();
     let r = probability_report(&p.tree, &p.db, &ProbabilityOptions::default()).unwrap();
     // GEN_FAIL is a failure rate: 1 - e^-0.02
-    let gen = 1.0 - (-0.02f64).exp();
+    let generator = 1.0 - (-0.02f64).exp();
     let (m, rl) = (0.03, 0.05);
-    let exact = gen * m + m * rl - gen * m * rl;
+    let exact = generator * m + m * rl - generator * m * rl;
     assert!((r.top - exact).abs() < 1e-12);
     assert_eq!(r.terms.len(), 2);
 }
@@ -90,9 +90,11 @@ fn theatre_exact_probability_uses_unit_time_for_rates() {
 #[test]
 fn order_limit_drops_larger_cut_sets() {
     let p = Project::load(data("theatre.fta")).unwrap();
-    assert!(ftar_core::analysis::minimal_cut_sets_limited(&p.tree, 1)
-        .unwrap()
-        .is_empty());
+    assert!(
+        ftar_core::analysis::minimal_cut_sets_limited(&p.tree, 1)
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[test]
@@ -128,8 +130,8 @@ fn monte_carlo_agrees_with_exact() {
 }
 
 mod first_failure {
-    use ftar_core::analysis::{probability_report, ProbabilityOptions};
-    use ftar_core::montecarlo::{simulate, Method, MonteCarloOptions};
+    use ftar_core::analysis::{ProbabilityOptions, probability_report};
+    use ftar_core::montecarlo::{Method, MonteCarloOptions, simulate};
     use ftar_core::project::Project;
 
     fn theatre() -> Project {
@@ -219,11 +221,12 @@ mod document {
     #[test]
     fn keeps_transfers_raw_but_analyses_expanded() {
         let d = Document::load(data("top.fta")).unwrap();
-        assert!(d
-            .tree
-            .nodes()
-            .iter()
-            .any(|n| n.kind == ftar_core::EventType::TransferIn));
+        assert!(
+            d.tree
+                .nodes()
+                .iter()
+                .any(|n| n.kind == ftar_core::EventType::TransferIn)
+        );
         let p = d.analysis_project().unwrap();
         assert_eq!(minimal_cut_sets(&p.tree).unwrap().len(), 2);
         assert_eq!(p.db.events.len(), 2);
@@ -239,11 +242,11 @@ mod document {
 /// Values OpenFTA takes from `atof` without a check, which give probabilities
 /// above 1, below 0 or NaN in every analysis (found by the edge-value tests).
 mod invalid_numbers {
-    use ftar_core::analysis::{probability_report, ProbabilityOptions};
-    use ftar_core::montecarlo::{simulate, MonteCarloOptions};
+    use ftar_core::Error;
+    use ftar_core::analysis::{ProbabilityOptions, probability_report};
+    use ftar_core::montecarlo::{MonteCarloOptions, simulate};
     use ftar_core::parse::parse_ped;
     use ftar_core::project::Project;
-    use ftar_core::Error;
 
     #[test]
     fn ped_probabilities_out_of_range_are_parse_errors() {

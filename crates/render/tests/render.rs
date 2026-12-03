@@ -2,7 +2,7 @@
 use ftar_core::project::Project;
 use ftar_core::{EventType, PrimaryEventDb, Tree};
 use ftar_render::svg::{wrap, xml_escape};
-use ftar_render::{print_html, svg_to_png, tree_svg, PrintOptions, SvgOptions};
+use ftar_render::{PrintOptions, SvgOptions, print_html, svg_to_png, tree_svg};
 use resvg::tiny_skia::Pixmap;
 
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../core/tests/data");
@@ -233,7 +233,7 @@ fn header_names_the_database_the_events_come_from() {
 
 mod page_setup {
     use super::*;
-    use ftar_render::{page_count, print_pages, Fit, Orientation, PageSetup, PageSize, MAX_PAGES};
+    use ftar_render::{Fit, MAX_PAGES, Orientation, PageSetup, PageSize, page_count, print_pages};
 
     fn sheet_size(svg: &str) -> (String, String) {
         let w = svg

@@ -176,7 +176,7 @@ dependencies = [
 
 [[package]]
 name = "ftar-automation"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "ftar-core",
  "ftar-render",
@@ -185,7 +185,7 @@ dependencies = [
 
 [[package]]
 name = "ftar-core"
-version = "0.5.0"
+version = "0.6.0"
 
 [[package]]
 name = "ftar-fuzz"
@@ -199,7 +199,7 @@ dependencies = [
 
 [[package]]
 name = "ftar-mcp"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "ftar-automation",
  "serde_json",
@@ -207,7 +207,7 @@ dependencies = [
 
 [[package]]
 name = "ftar-render"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "ftar-core",
  "jpeg-encoder",

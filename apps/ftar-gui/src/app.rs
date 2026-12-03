@@ -5,16 +5,16 @@ use std::path::{Path, PathBuf};
 
 use eframe::egui::Vec2;
 use ftar_core::analysis::{
-    minimal_cut_sets_limited, probability_report, CutSet, ProbabilityOptions, ProbabilityReport,
+    CutSet, ProbabilityOptions, ProbabilityReport, minimal_cut_sets_limited, probability_report,
 };
 use ftar_core::edit::{self, History, Issue};
-use ftar_core::montecarlo::{simulate, Method, MonteCarloOptions, MonteCarloReport};
+use ftar_core::montecarlo::{Method, MonteCarloOptions, MonteCarloReport, simulate};
 use ftar_core::project::Document;
 use ftar_core::report::{self, ReportKind, ReportParams};
-use ftar_core::write::{write_fta_with, write_ped, LineEnding};
+use ftar_core::write::{LineEnding, write_fta_with, write_ped};
 use ftar_core::{EventType, PrimaryEvent, PrimaryEventDb, Tree};
 use ftar_render::{
-    print_html_with, svg_to_jpeg, svg_to_png, tree_svg_with, Preferences, PrintOptions, SvgOptions,
+    Preferences, PrintOptions, SvgOptions, print_html_with, svg_to_jpeg, svg_to_png, tree_svg_with,
 };
 
 #[derive(Debug, PartialEq, Clone, Copy)]
@@ -524,10 +524,10 @@ impl App {
         };
         let mut ids = std::collections::BTreeSet::new();
         for p in edit::all_paths(&doc.tree) {
-            if let Some(n) = edit::node_at(&doc.tree, &p) {
-                if n.kind.is_primary() {
-                    ids.insert(n.id.clone());
-                }
+            if let Some(n) = edit::node_at(&doc.tree, &p)
+                && n.kind.is_primary()
+            {
+                ids.insert(n.id.clone());
             }
         }
         ids.len()
@@ -649,10 +649,10 @@ impl App {
         }
         self.copy_selected();
         self.delete_selected();
-        if self.error.is_none() {
-            if let Some(c) = &self.clipboard {
-                self.status = Some(format!("Cut {}", describe(&c.node)));
-            }
+        if self.error.is_none()
+            && let Some(c) = &self.clipboard
+        {
+            self.status = Some(format!("Cut {}", describe(&c.node)));
         }
     }
 
@@ -700,10 +700,10 @@ impl App {
             let id = edit::node_at(&doc.tree, &path)
                 .map(|n| n.id.clone())
                 .unwrap_or_default();
-            if let Some(ev) = doc.db.events.get_mut(&id) {
-                if kind.is_primary() || kind == EventType::ConditionAnalysed {
-                    ev.kind = kind;
-                }
+            if let Some(ev) = doc.db.events.get_mut(&id)
+                && (kind.is_primary() || kind == EventType::ConditionAnalysed)
+            {
+                ev.kind = kind;
             }
             Ok(())
         });
@@ -725,16 +725,17 @@ impl App {
                 return Ok(());
             }
             edit::set_id(&mut doc.tree, &path, &id).map_err(|e| e.to_string())?;
-            if !old.is_empty() && !id.is_empty() {
-                if let Some(mut ev) = doc.db.events.get(&old).cloned() {
-                    let still_used = doc.tree.nodes().iter().any(|n| n.id == old);
-                    if !doc.db.events.contains_key(&id) {
-                        ev.id = id.clone();
-                        doc.db.events.insert(id.clone(), ev);
-                    }
-                    if !still_used {
-                        doc.db.events.remove(&old);
-                    }
+            if !old.is_empty()
+                && !id.is_empty()
+                && let Some(mut ev) = doc.db.events.get(&old).cloned()
+            {
+                let still_used = doc.tree.nodes().iter().any(|n| n.id == old);
+                if !doc.db.events.contains_key(&id) {
+                    ev.id = id.clone();
+                    doc.db.events.insert(id.clone(), ev);
+                }
+                if !still_used {
+                    doc.db.events.remove(&old);
                 }
             }
             Ok(())
@@ -892,10 +893,10 @@ impl App {
             return String::new();
         };
         let key = (doc.path.clone(), doc.tree.db_name.clone(), id.to_string());
-        if let Some((k, text)) = &self.usage_cache {
-            if *k == key {
-                return text.clone();
-            }
+        if let Some((k, text)) = &self.usage_cache
+            && *k == key
+        {
+            return text.clone();
         }
         let text = Self::usage_text(doc, id);
         self.usage_cache = Some((key, text.clone()));
@@ -1061,22 +1062,22 @@ impl App {
     }
 
     pub fn undo(&mut self) {
-        if let Some(doc) = self.doc.as_mut() {
-            if let Some((t, d)) = self.history.undo(&(doc.tree.clone(), doc.db.clone())) {
-                doc.tree = t;
-                doc.db = d;
-                self.after_history_move();
-            }
+        if let Some(doc) = self.doc.as_mut()
+            && let Some((t, d)) = self.history.undo(&(doc.tree.clone(), doc.db.clone()))
+        {
+            doc.tree = t;
+            doc.db = d;
+            self.after_history_move();
         }
     }
 
     pub fn redo(&mut self) {
-        if let Some(doc) = self.doc.as_mut() {
-            if let Some((t, d)) = self.history.redo(&(doc.tree.clone(), doc.db.clone())) {
-                doc.tree = t;
-                doc.db = d;
-                self.after_history_move();
-            }
+        if let Some(doc) = self.doc.as_mut()
+            && let Some((t, d)) = self.history.redo(&(doc.tree.clone(), doc.db.clone()))
+        {
+            doc.tree = t;
+            doc.db = d;
+            self.after_history_move();
         }
     }
 
@@ -1087,10 +1088,10 @@ impl App {
         self.prob = None;
         self.mc = None;
         // the selected path may no longer exist
-        if let (Some(doc), Some(p)) = (&self.doc, &self.selected) {
-            if edit::node_at(&doc.tree, p).is_none() {
-                self.selected = None;
-            }
+        if let (Some(doc), Some(p)) = (&self.doc, &self.selected)
+            && edit::node_at(&doc.tree, p).is_none()
+        {
+            self.selected = None;
         }
     }
 
@@ -1112,10 +1113,10 @@ impl App {
     /// Replace the preferences and save them (when a file is set).
     pub fn set_prefs(&mut self, prefs: Preferences) {
         self.prefs = prefs;
-        if let Some(p) = &self.prefs_path {
-            if let Err(e) = self.prefs.save(p) {
-                self.error = Some(format!("could not save preferences {}: {e}", p.display()));
-            }
+        if let Some(p) = &self.prefs_path
+            && let Err(e) = self.prefs.save(p)
+        {
+            self.error = Some(format!("could not save preferences {}: {e}", p.display()));
         }
     }
 

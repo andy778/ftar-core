@@ -1,8 +1,8 @@
 //! Headless end-to-end tests of the JSON tool API.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use ftar_automation::{run_script, tools, Session};
-use serde_json::{json, Value};
+use ftar_automation::{Session, run_script, tools};
+use serde_json::{Value, json};
 
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../core/tests/data");
 
@@ -428,10 +428,12 @@ fn montecarlo_without_failures_reports_a_bound_not_a_zero_error() {
             &json!({ "kind": "montecarlo", "trials": 1000, "seed": 1, "method": "direct" }),
         )
         .unwrap();
-    assert!(t["text"]
-        .as_str()
-        .unwrap()
-        .contains("no failures simulated"));
+    assert!(
+        t["text"]
+            .as_str()
+            .unwrap()
+            .contains("no failures simulated")
+    );
     s.call("tree_close", &json!({ "discard": true })).unwrap();
 }
 
@@ -488,9 +490,10 @@ fn confinement_is_exact_for_real_files_outside_the_root() {
     std::fs::copy(format!("{DATA}/theatre.fta"), root.join("inside.fta")).unwrap();
 
     let mut s = Session::with_root(&root).unwrap();
-    assert!(s
-        .call("tree_open", &json!({ "path": "inside.fta" }))
-        .is_ok());
+    assert!(
+        s.call("tree_open", &json!({ "path": "inside.fta" }))
+            .is_ok()
+    );
     let rel = s
         .call("tree_open", &json!({ "path": "../outside.fta" }))
         .unwrap_err();
@@ -695,18 +698,22 @@ fn tree_export_writes_png_svg_and_html_inside_the_sandbox() {
     assert_eq!(&std::fs::read(dir.join("t.png")).unwrap()[..4], b"\x89PNG");
     let svg = s.call("tree_export", &json!({ "path": "t.svg" })).unwrap();
     assert!(svg["bytes"].as_u64().unwrap() > 500);
-    assert!(std::fs::read_to_string(dir.join("t.svg"))
-        .unwrap()
-        .contains("RELAY_FAIL"));
+    assert!(
+        std::fs::read_to_string(dir.join("t.svg"))
+            .unwrap()
+            .contains("RELAY_FAIL")
+    );
     // explicit format overrides the extension
     s.call(
         "tree_export",
         &json!({ "path": "page.dat", "format": "html" }),
     )
     .unwrap();
-    assert!(std::fs::read_to_string(dir.join("page.dat"))
-        .unwrap()
-        .contains("<!doctype html>"));
+    assert!(
+        std::fs::read_to_string(dir.join("page.dat"))
+            .unwrap()
+            .contains("<!doctype html>")
+    );
 
     for (args, code) in [
         (json!({ "path": "t.bmp" }), "invalid_args"),
@@ -862,11 +869,13 @@ fn event_set_validates_sets_dormant_and_event_delete_undoes() {
     assert!(s.call("event_delete", &json!({ "id": "DOD_1" })).is_err());
     s.call("tree_undo", &json!({})).unwrap();
     let list = s.call("event_list", &json!({})).unwrap();
-    assert!(list["events"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|e| e["id"] == "DOD_1"));
+    assert!(
+        list["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["id"] == "DOD_1")
+    );
 }
 
 /// Before changing a shared event, an agent can see which other trees use it.
@@ -925,9 +934,11 @@ fn tree_export_honours_page_setup_and_sheet_preview() {
         )
         .unwrap();
     assert_eq!(r["sheets"], 1);
-    assert!(std::fs::read_to_string(dir.join("p.html"))
-        .unwrap()
-        .contains("size: 215.9mm 279.4mm"));
+    assert!(
+        std::fs::read_to_string(dir.join("p.html"))
+            .unwrap()
+            .contains("size: 215.9mm 279.4mm")
+    );
     let r = s
         .call(
             "tree_export",
@@ -994,12 +1005,13 @@ fn copy_and_move_paste_branches() {
         .unwrap_err();
     assert_ne!(e.code, "unknown_tool");
     assert_eq!(s.call("tree_get", &json!({})).unwrap(), before);
-    assert!(s
-        .call(
+    assert!(
+        s.call(
             "tree_edit",
             &json!({ "op": "copy", "path": [9], "new_parent": [0] })
         )
-        .is_err());
+        .is_err()
+    );
     // a copy at an explicit index
     let p = s
         .call(
