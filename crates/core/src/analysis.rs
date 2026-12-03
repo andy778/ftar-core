@@ -243,21 +243,51 @@ fn and(a: &[Ids], b: &[Ids], limit: usize) -> Vec<Ids> {
     minimise(out)
 }
 
-/// Remove duplicates and supersets (absorption law), sort by order.
-fn minimise(mut sets: Vec<Ids>) -> Vec<Ids> {
-    sets.sort_by(|a, b| a.len().cmp(&b.len()).then_with(|| a.cmp(b)));
+/// Remove duplicates and supersets (absorption law), sort by order. Sets
+/// hold sorted event ids. Used for cut sets and by the time analysis.
+///
+/// Sorted by length and duplicate-free, a kept set can only absorb strictly
+/// longer sets, and only one that contains its first event. So the kept
+/// shorter sets are indexed by their first event, and each set is compared
+/// only with those under its own events, not with every shorter set: cut sets
+/// from unrelated branches cost nothing (#180).
+pub(crate) fn minimise<S: AsRef<[u32]> + Ord>(mut sets: Vec<S>) -> Vec<S> {
+    sets.sort_by(|a, b| {
+        a.as_ref()
+            .len()
+            .cmp(&b.as_ref().len())
+            .then_with(|| a.cmp(b))
+    });
     sets.dedup();
-    // Sorted by length and duplicate-free, so a kept set can only absorb
-    // strictly longer sets: compare against the kept sets shorter than `s`.
-    let mut out: Vec<Ids> = Vec::with_capacity(sets.len());
-    let mut shorter = 0;
+    // The empty set is a subset of every set, and sorts first.
+    if sets.first().is_some_and(|s| s.as_ref().is_empty()) {
+        sets.truncate(1);
+        return sets;
+    }
+    let mut out: Vec<S> = Vec::with_capacity(sets.len());
+    // First event -> positions in `out` of the kept sets shorter than the
+    // current length; `out[..indexed]` are in it.
+    let mut by_first: HashMap<u32, Vec<usize>> = HashMap::new();
+    let mut indexed = 0;
     let mut cur_len = 0;
     for s in sets {
-        if s.len() != cur_len {
-            cur_len = s.len();
-            shorter = out.len();
+        let s_ids = s.as_ref();
+        if s_ids.len() != cur_len {
+            cur_len = s_ids.len();
+            for (i, k) in out.iter().enumerate().skip(indexed) {
+                if let Some(&first) = k.as_ref().first() {
+                    by_first.entry(first).or_default().push(i);
+                }
+            }
+            indexed = out.len();
         }
-        if !out[..shorter].iter().any(|k| is_subset(k, &s)) {
+        let absorbed = s_ids.iter().any(|e| {
+            by_first.get(e).is_some_and(|kept| {
+                kept.iter()
+                    .any(|&i| out.get(i).is_some_and(|k| is_subset(k.as_ref(), s_ids)))
+            })
+        });
+        if !absorbed {
             out.push(s);
         }
     }
@@ -461,26 +491,28 @@ pub fn probability_report(
         partial_sums.push(top);
     }
 
+    // One pass over the cut sets, not one per event (#180). Each event still
+    // adds its cut sets' probabilities in cut set order, so the sums are the
+    // same as before.
+    let mut contributions = vec![0.0f64; ids.len()];
+    for (ix, (_, p)) in indexed.iter().zip(&cut_sets) {
+        for &i in ix {
+            if let Some(c) = contributions.get_mut(i) {
+                *c += p;
+            }
+        }
+    }
     let events = ids
         .iter()
-        .enumerate()
-        .map(|(i, id)| {
-            let contribution: f64 = indexed
-                .iter()
-                .zip(&cut_sets)
-                .filter(|(ix, _)| ix.contains(&i))
-                .map(|(_, (_, p))| p)
-                .sum::<f64>()
-                + 0.0; // avoid -0.0 for events in no cut set
-            EventImportance {
-                id: id.clone(),
-                contribution,
-                importance_pct: if top > 0.0 {
-                    100.0 * contribution / top
-                } else {
-                    0.0
-                },
-            }
+        .zip(contributions)
+        .map(|(id, contribution)| EventImportance {
+            id: id.clone(),
+            contribution,
+            importance_pct: if top > 0.0 {
+                100.0 * contribution / top
+            } else {
+                0.0
+            },
         })
         .collect();
 
@@ -570,6 +602,54 @@ mod tests {
         assert_eq!(binomial(40, 16), 62_852_101_650);
         assert!(binomial(100_000, 16) > MAX_COMBINATIONS);
         assert_eq!(binomial(usize::MAX, 3), u128::MAX);
+    }
+
+    /// The definition: drop duplicates and every set with a strict subset in
+    /// the list; keep the rest sorted by length, then by content.
+    fn minimise_naive(sets: &[Vec<u32>]) -> Vec<Vec<u32>> {
+        let mut out: Vec<Vec<u32>> = sets
+            .iter()
+            .filter(|s| !sets.iter().any(|k| k.len() < s.len() && is_subset(k, s)))
+            .cloned()
+            .collect();
+        out.sort_by(|a, b| a.len().cmp(&b.len()).then_with(|| a.cmp(b)));
+        out.dedup();
+        out
+    }
+
+    #[test]
+    fn minimise_agrees_with_its_definition() {
+        let mut x: u64 = 0x9E37_79B9_7F4A_7C15;
+        let mut next = |n: u64| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            u32::try_from(x % n).unwrap()
+        };
+        for round in 0..300 {
+            // Few events, so sets overlap and absorb each other often.
+            let events = 2 + u64::from(next(10));
+            let count = next(40);
+            let sets: Vec<Vec<u32>> = (0..count)
+                .map(|_| {
+                    let len = next(5);
+                    let mut s: Vec<u32> = (0..len).map(|_| next(events)).collect();
+                    s.sort_unstable();
+                    s.dedup();
+                    s
+                })
+                .collect();
+            assert_eq!(
+                minimise(sets.clone()),
+                minimise_naive(&sets),
+                "round {round}: {sets:?}"
+            );
+        }
+        assert_eq!(
+            minimise(vec![vec![2u32], vec![], vec![1]]),
+            vec![Vec::<u32>::new()]
+        );
+        assert_eq!(minimise(Vec::<Vec<u32>>::new()), Vec::<Vec<u32>>::new());
     }
 
     #[test]
