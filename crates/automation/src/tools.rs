@@ -804,6 +804,7 @@ fn prob_json(r: &ftar_core::analysis::ProbabilityReport) -> Value {
             "max_order": order,
             "message": ftar_core::analysis::order_limit_note(order),
         })),
+        "xor_as_or": r.xor_as_or.then_some(ftar_core::analysis::XOR_AS_OR),
         "terms": r.terms,
         "partial_sums": r.partial_sums,
         "cut_sets": r.cut_sets.iter().map(|(c, p)| json!({ "events": cs_json(c), "probability": p })).collect::<Vec<_>>(),

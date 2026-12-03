@@ -49,7 +49,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use crate::analysis::{CutSet, ProbabilityOptions, ProbabilityReport};
+use crate::analysis::{CutSet, ProbabilityOptions, ProbabilityReport, XOR_AS_OR};
 use crate::model::{PrimaryEventDb, Tree};
 use crate::montecarlo::{MonteCarloOptions, MonteCarloReport};
 
@@ -431,6 +431,10 @@ pub fn probability_report_text(
     // ftar only, as above: OpenFTA prints "Exact value" without this.
     if let Some(order) = report.order_limited {
         let _ = write!(out, "\n{}\n", crate::analysis::order_limit_note(order));
+    }
+    // ftar only (#177): OpenFTA prints the OR value of a XOR without comment.
+    if report.xor_as_or {
+        let _ = write!(out, "\n{}\n", XOR_AS_OR);
     }
 
     out.push_str("\n\nPrimary Event Analysis:\n\n");

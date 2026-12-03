@@ -1063,6 +1063,44 @@ fn analysis_probability_reports_where_the_budget_stopped_it() {
     );
 }
 
+/// A XOR is analysed as OR, as in OpenFTA; the result says so (#177).
+#[test]
+fn analysis_probability_notes_a_xor_analysed_as_or() {
+    let dir = std::env::temp_dir().join(format!("ftar_auto_xor_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let ev = |id: &str| {
+        format!("\nEvent: {id}\n- model_type: Fixed\n- probability: 0.5\n- intensity: 0\n")
+    };
+    std::fs::write(
+        dir.join("xor.ftt"),
+        format!(
+            "Gate: TOP\n- type: XOR\n- inputs: A, B\n{}{}",
+            ev("A"),
+            ev("B")
+        ),
+    )
+    .unwrap();
+    let mut s = Session::with_root(&dir).unwrap();
+    s.call("tree_open", &json!({ "path": "xor.ftt" })).unwrap();
+    let p = s.call("analysis_probability", &json!({})).unwrap();
+    std::fs::remove_dir_all(&dir).ok();
+    assert_eq!(p["top"], 0.75);
+    assert!(
+        p["xor_as_or"]
+            .as_str()
+            .unwrap()
+            .starts_with("XOR gates were analysed as OR")
+    );
+
+    let mut t = session();
+    t.call("tree_open", &json!({ "path": "theatre.fta" }))
+        .unwrap();
+    assert_eq!(
+        t.call("analysis_probability", &json!({})).unwrap()["xor_as_or"],
+        Value::Null
+    );
+}
+
 /// docs/examples/sump-from-code.json holds the tool calls an agent made to build the tree in
 /// docs/AI-EXAMPLE.md. Replaying them must still write the committed `.ftt`.
 #[test]
