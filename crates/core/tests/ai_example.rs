@@ -19,3 +19,19 @@ fn sump_pump_example_matches_the_hand_calculation() {
     assert!((r.top - exact).abs() < 1e-12, "{} != {exact}", r.top);
     assert!((r.top - 0.016256).abs() < 5e-7, "{}", r.top);
 }
+
+#[test]
+fn code_derived_example_matches_the_hand_calculation() {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/examples/sump-from-code.ftt");
+    let p = Project::load(file).unwrap();
+    let cs = analysis::minimal_cut_sets(&p.tree).unwrap();
+    assert_eq!(cs.len(), 6);
+    // Reading the code turns a main pump failure into a single point of failure.
+    assert!(cs.contains(&analysis::CutSet::new(["MAIN_PUMP"])));
+
+    let r = analysis::probability_report(&p.tree, &p.db, &Default::default()).unwrap();
+    let backup = 1.0 - 0.95 * 0.98;
+    let exact = 1.0 - 0.995 * 0.99 * 0.998 * 0.98 * (1.0 - 0.1 * backup);
+    assert!((r.top - exact).abs() < 1e-12, "{} != {exact}", r.top);
+    assert!((r.top - 0.043229).abs() < 5e-7, "{}", r.top);
+}
