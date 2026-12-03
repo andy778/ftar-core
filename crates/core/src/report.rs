@@ -428,6 +428,10 @@ pub fn probability_report_text(
     if let Some(stop) = report.stopped {
         let _ = write!(out, "\n{}\n", stop.message());
     }
+    // ftar only, as above: OpenFTA prints "Exact value" without this.
+    if let Some(order) = report.order_limited {
+        let _ = write!(out, "\n{}\n", crate::analysis::order_limit_note(order));
+    }
     // ftar only (#177): OpenFTA prints the OR value of a XOR without comment.
     if report.xor_as_or {
         let _ = write!(out, "\n{}\n", XOR_AS_OR);
