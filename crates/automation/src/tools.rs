@@ -800,6 +800,7 @@ fn prob_json(r: &ftar_core::analysis::ProbabilityReport) -> Value {
             "combinations": u64::try_from(s.combinations).unwrap_or(u64::MAX),
             "message": s.message(),
         })),
+        "xor_as_or": r.xor_as_or.then_some(ftar_core::analysis::XOR_AS_OR),
         "terms": r.terms,
         "partial_sums": r.partial_sums,
         "cut_sets": r.cut_sets.iter().map(|(c, p)| json!({ "events": cs_json(c), "probability": p })).collect::<Vec<_>>(),

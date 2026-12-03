@@ -1590,6 +1590,9 @@ impl App {
                     if let Some(stop) = r.stopped {
                         ui.label(stop.message());
                     }
+                    if r.xor_as_or {
+                        ui.label(ftar_core::analysis::XOR_AS_OR);
+                    }
                     ui.add_space(6.0);
                     ui.strong("Primary events");
                     for e in &r.events {

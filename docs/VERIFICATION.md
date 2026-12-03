@@ -81,7 +81,7 @@ Known differences from PFTA:
 
 | Item | C | Rust |
 |---|---|---|
-| XOR analysed as OR | `CutSetsByAlgebraicMethod.c:104-105` | `analysis.rs` `Or \| Xor` |
+| XOR analysed as OR (ftar says so in the result, item 26) | `CutSetsByAlgebraicMethod.c:104-105` | `analysis.rs` `Or \| Xor` |
 | INHIBIT and PRIORITY_AND are plain AND | `…Algebraic…c:154-156` | `And \| Inhibit \| PriorityAnd` |
 | Analysed condition first in OR/XOR is ANDed with the OR of the rest; not-analysed first child ignored | `…c:113-125, 144-150` | `analysis.rs` Or branch |
 | In AND, a not-analysed first child is skipped; NULL children skipped | `…c:162-181` | `None` results skipped |
@@ -208,6 +208,13 @@ Known differences from PFTA:
     it. Trees within the budget, including every example file, give the same terms as before. Tests:
     `crates/core/tests/term_budget.rs`, `analysis_probability_reports_where_the_budget_stopped_it`,
     `probability_tab_shows_the_stop`.
+26. **XOR analysed as OR without a word** (issue #177, found by a fault tree of ftar's own code): OpenFTA unions a XOR's
+    children like an OR's (`CutSetsByAlgebraicMethod.c:104-105`) and prints the result as the exact value, so a XOR of two
+    events at 0.5 reports 0.75, not 0.5. ftar keeps OpenFTA's number and adds `XOR_AS_OR` to the result when the tree has a
+    XOR gate (`ProbabilityReport::xor_as_or`); the CLI, GUI, MCP tool (`xor_as_or`) and probability report print it.
+    Trees without a XOR, including every example file, give the same report as before. Tests:
+    `crates/core/tests/xor_note.rs`, `analysis_probability_notes_a_xor_analysed_as_or`,
+    `probability_tab_notes_a_xor_analysed_as_or`.
 
 ### Notes on the C snapshot
 
