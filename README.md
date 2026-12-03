@@ -18,7 +18,7 @@ a command line tool and an MCP server for AI agents, on Linux, Windows and macOS
 ![ftar's main window: the theatre example tree on the canvas, the probability analysis on the right](docs/images/gui.png)
 
 **[Download the latest release](https://github.com/andy778/ftar-core/releases/latest)** ·
-[User guide](docs/USER-GUIDE.md) · [How it is verified](docs/VERIFICATION.md) · [Architecture](docs/architecture.md)
+[User guide](docs/USER-GUIDE.md) · [AI example](docs/AI-EXAMPLE.md) · [How it is verified](docs/VERIFICATION.md) · [Architecture](docs/architecture.md)
 
 ## What is fault tree analysis?
 
