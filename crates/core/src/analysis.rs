@@ -646,6 +646,24 @@ mod tests {
     }
 
     #[test]
+    fn bounded_lists_minimise_only_past_the_threshold() {
+        // Below the threshold nothing is minimised: duplicates stay until then,
+        // so a push costs no more than a `Vec::push`.
+        let mut b = Bounded::new();
+        b.push(Box::from([7])).unwrap();
+        b.push(Box::from([7])).unwrap();
+        assert_eq!(b.sets.len(), 2);
+        assert_eq!(b.next, MAX_CUT_SETS);
+
+        // Past it, the list is minimised and may grow by the limit again
+        // before the next minimise: at most about three times the limit held.
+        let n = u32::try_from(MAX_CUT_SETS).unwrap();
+        b.extend(singletons(0..n)).unwrap();
+        assert_eq!(b.sets.len(), MAX_CUT_SETS);
+        assert_eq!(b.next, 2 * MAX_CUT_SETS);
+    }
+
+    #[test]
     fn binomial_is_exact_and_saturates() {
         assert_eq!(binomial(5, 0), 1);
         assert_eq!(binomial(5, 2), 10);
