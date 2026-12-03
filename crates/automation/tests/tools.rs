@@ -1022,6 +1022,47 @@ fn copy_and_move_paste_branches() {
     assert_eq!(p["path"], json!([0, 0]));
 }
 
+/// Writes an OR of `n` events at 0.01 as `or.ftt` in a fresh directory.
+fn or_tree_dir(tag: &str, n: usize) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("ftar_auto_{tag}_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let ids: Vec<String> = (0..n).map(|i| format!("E{i}")).collect();
+    let mut s = format!("Gate: TOP\n- type: OR\n- inputs: {}\n", ids.join(", "));
+    for id in &ids {
+        s += &format!("\nEvent: {id}\n- model_type: Fixed\n- probability: 0.01\n- intensity: 0\n");
+    }
+    std::fs::write(dir.join("or.ftt"), s).unwrap();
+    dir
+}
+
+/// 40 cut sets used to keep `analysis_probability` busy for hours (#175).
+#[test]
+fn analysis_probability_reports_where_the_budget_stopped_it() {
+    let dir = or_tree_dir("budget", 40);
+    let mut s = Session::with_root(&dir).unwrap();
+    s.call("tree_open", &json!({ "path": "or.ftt" })).unwrap();
+    let p = s.call("analysis_probability", &json!({})).unwrap();
+    std::fs::remove_dir_all(&dir).ok();
+    assert_eq!(p["exact"], false);
+    assert_eq!(p["stopped"]["term"], 8);
+    assert_eq!(p["stopped"]["combinations"], 76_904_685);
+    assert!(
+        p["stopped"]["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("Stopped after 7 terms")
+    );
+    assert_eq!(p["terms"].as_array().unwrap().len(), 7);
+
+    let mut t = session();
+    t.call("tree_open", &json!({ "path": "theatre.fta" }))
+        .unwrap();
+    assert_eq!(
+        t.call("analysis_probability", &json!({})).unwrap()["stopped"],
+        Value::Null
+    );
+}
+
 /// docs/examples/sump-from-code.json holds the tool calls an agent made to build the tree in
 /// docs/AI-EXAMPLE.md. Replaying them must still write the committed `.ftt`.
 #[test]

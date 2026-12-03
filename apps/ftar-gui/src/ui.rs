@@ -1587,6 +1587,9 @@ impl App {
                     if r.exact {
                         ui.monospace(format!("Exact value: {:.6E}", r.top));
                     }
+                    if let Some(stop) = r.stopped {
+                        ui.label(stop.message());
+                    }
                     ui.add_space(6.0);
                     ui.strong("Primary events");
                     for e in &r.events {

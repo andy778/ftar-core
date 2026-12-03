@@ -177,7 +177,7 @@ fn analysis_tools() -> Vec<ToolInfo> {
         ),
         tool(
             "analysis_probability",
-            "Cut-set probabilities, top-event probability (inclusion-exclusion with bounds) and event importance.",
+            "Cut-set probabilities, top-event probability (inclusion-exclusion with bounds) and event importance. On large trees it stops adding terms after about a second of work; `stopped` then says why, and `top` is the last bound, not exact.",
             obj(
                 json!({ "doc": doc, "max_order": order, "terms": {"type":"integer","minimum":1}, "unit_time": unit }),
                 &[],
