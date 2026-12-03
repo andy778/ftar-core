@@ -200,6 +200,14 @@ Known differences from PFTA:
     `simulate`; the GUI field is clamped). Tests: `ped_probabilities_out_of_range_are_parse_errors`,
     `unit_time_must_be_finite_and_not_negative`.
 
+23. **Cut set generation without a size limit** (issue #178): an AND of ORs has as many cut sets as the product of the OR
+    sizes, and the C and ftar build them all before minimising. An AND of 7 ORs of 10 events (10^7 cut sets) took ftar
+    1.4 GB, and one more OR would have needed about 14 GB. ftar now stops at `MAX_CUT_SETS` (10^6, about 150 MB, 50 times
+    the largest benchmark tree) with `Error::TooLarge`, naming the limit and suggesting a lower maximum cut set order;
+    the MCP tools return the code `too_large`. The intermediate lists are minimised before the limit is applied, so
+    duplicates and supersets do not count. Tests: `crates/core/tests/cut_set_limit.rs`,
+    `too_many_cut_sets_is_a_too_large_error`, `too_many_cut_sets_is_an_error_in_the_gui`.
+
 ### Notes on the C snapshot
 
 * `generate_processing_pointers` (`item.c:190-233`) only links `process_sibling` for gates through the intermediate-event branch

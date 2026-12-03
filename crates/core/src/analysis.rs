@@ -77,6 +77,65 @@ impl<S: Into<Arc<str>>, const N: usize> From<[S; N]> for CutSet {
     }
 }
 
+/// Most cut sets the analysis holds at once (#178). An AND of ORs has as many
+/// cut sets as the product of the OR sizes, so an ordinary looking tree could
+/// otherwise use all memory: 10^7 cut sets took 1.4 GB. A million is about
+/// 150 MB, and 50 times the largest benchmark tree.
+pub const MAX_CUT_SETS: usize = 1_000_000;
+
+fn too_many_cut_sets() -> Error {
+    Error::TooLarge(format!(
+        "the tree has more than {MAX_CUT_SETS} minimal cut sets; \
+         set a lower maximum cut set order"
+    ))
+}
+
+/// A list of cut sets that may only grow to about [`MAX_CUT_SETS`]: each time
+/// it passes `next` it is minimised, and still being over the limit then is
+/// an error. It never holds much more than three times the limit.
+struct Bounded {
+    sets: Vec<Ids>,
+    next: usize,
+}
+
+impl Bounded {
+    fn new() -> Self {
+        Self {
+            sets: Vec::new(),
+            next: MAX_CUT_SETS,
+        }
+    }
+
+    fn push(&mut self, s: Ids) -> Result<()> {
+        self.sets.push(s);
+        self.check()
+    }
+
+    fn extend(&mut self, more: Vec<Ids>) -> Result<()> {
+        self.sets.extend(more);
+        self.check()
+    }
+
+    fn check(&mut self) -> Result<()> {
+        if self.sets.len() > self.next {
+            self.sets = minimise(std::mem::take(&mut self.sets));
+            if self.sets.len() > MAX_CUT_SETS {
+                return Err(too_many_cut_sets());
+            }
+            self.next = self.sets.len() + MAX_CUT_SETS;
+        }
+        Ok(())
+    }
+
+    fn finish(self) -> Result<Vec<Ids>> {
+        let sets = minimise(self.sets);
+        if sets.len() > MAX_CUT_SETS {
+            return Err(too_many_cut_sets());
+        }
+        Ok(sets)
+    }
+}
+
 /// Minimal cut sets of every order.
 pub fn minimal_cut_sets(tree: &Tree) -> Result<Vec<CutSet>> {
     minimal_cut_sets_limited(tree, usize::MAX)
@@ -160,15 +219,15 @@ fn eval(n: &Node, limit: usize, cx: &Interner) -> Result<Option<Vec<Ids>>> {
             if kids.peek().is_some_and(|c| c.kind == ConditionNotAnalysed) {
                 kids.next();
             }
-            let mut acc: Option<Vec<Ids>> = None;
+            let mut acc: Option<Bounded> = None;
             for c in kids {
                 if let Some(s) = eval(c, limit, cx)? {
-                    acc.get_or_insert_with(Vec::new).extend(s);
+                    acc.get_or_insert_with(Bounded::new).extend(s)?;
                 }
             }
-            let acc = acc.map(minimise);
+            let acc = acc.map(Bounded::finish).transpose()?;
             Ok(match (acc, cond) {
-                (Some(a), Some(c)) => Some(and(&a, &c, limit)),
+                (Some(a), Some(c)) => Some(and(&a, &c, limit)?),
                 (None, c) => c,
                 (a, None) => a,
             })
@@ -179,7 +238,7 @@ fn eval(n: &Node, limit: usize, cx: &Interner) -> Result<Option<Vec<Ids>>> {
                 if let Some(s) = eval(c, limit, cx)? {
                     acc = Some(match acc {
                         None => s,
-                        Some(a) => and(&a, &s, limit),
+                        Some(a) => and(&a, &s, limit)?,
                     });
                 }
             }
@@ -229,18 +288,18 @@ fn is_subset(k: &[u32], s: &[u32]) -> bool {
     true
 }
 
-fn and(a: &[Ids], b: &[Ids], limit: usize) -> Vec<Ids> {
-    let mut out: Vec<Ids> = Vec::new();
+fn and(a: &[Ids], b: &[Ids], limit: usize) -> Result<Vec<Ids>> {
+    let mut out = Bounded::new();
     let mut buf = Vec::new();
     for x in a {
         for y in b {
             union_into(x, y, &mut buf);
             if buf.len() <= limit {
-                out.push(buf.as_slice().into());
+                out.push(buf.as_slice().into())?;
             }
         }
     }
-    minimise(out)
+    out.finish()
 }
 
 /// Remove duplicates and supersets (absorption law), sort by order.
@@ -488,6 +547,31 @@ mod tests {
         }
         assert_eq!(CutSet::from(["b", "a"]), CutSet::from(["a", "b", "a"]));
         assert!(CutSet::default().is_empty());
+    }
+
+    fn singletons(range: std::ops::Range<u32>) -> Vec<Ids> {
+        range.map(|i| Box::from([i]) as Ids).collect()
+    }
+
+    #[test]
+    fn bounded_lists_stop_past_the_limit() {
+        // An OR gathers its children's cut sets with `extend`.
+        let mut b = Bounded::new();
+        b.extend(singletons(0..u32::try_from(MAX_CUT_SETS).unwrap()))
+            .unwrap();
+        let over = b.extend(vec![Box::from([u32::MAX]) as Ids]);
+        assert!(matches!(over, Err(Error::TooLarge(_))), "{over:?}");
+    }
+
+    #[test]
+    fn bounded_lists_minimise_before_giving_up() {
+        // Duplicates and supersets do not count: the same sets twice stay at the limit.
+        let n = u32::try_from(MAX_CUT_SETS).unwrap();
+        let mut b = Bounded::new();
+        b.extend(singletons(0..n)).unwrap();
+        b.extend(singletons(0..n)).unwrap();
+        b.push(Box::from([0, 1])).unwrap();
+        assert_eq!(b.finish().unwrap().len(), MAX_CUT_SETS);
     }
 
     #[test]
