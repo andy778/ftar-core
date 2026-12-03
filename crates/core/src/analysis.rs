@@ -106,11 +106,6 @@ impl Bounded {
         }
     }
 
-    fn push(&mut self, s: Ids) -> Result<()> {
-        self.sets.push(s);
-        self.check()
-    }
-
     fn extend(&mut self, more: Vec<Ids>) -> Result<()> {
         self.sets.extend(more);
         self.check()
@@ -288,16 +283,24 @@ fn is_subset(k: &[u32], s: &[u32]) -> bool {
     true
 }
 
+/// Every union of a set from `a` with one from `b`, up to `limit` events.
+///
+/// `a` is what the gate has gathered so far and `b` its next input, usually
+/// the shorter list, so the rows run over `b`: the bound is checked once per
+/// row, and a row (at most `a.len()` sets, itself bounded) is the most held
+/// beyond it.
 fn and(a: &[Ids], b: &[Ids], limit: usize) -> Result<Vec<Ids>> {
     let mut out = Bounded::new();
     let mut buf = Vec::new();
-    for x in a {
-        for y in b {
+    for y in b {
+        let mut row: Vec<Ids> = Vec::with_capacity(a.len());
+        for x in a {
             union_into(x, y, &mut buf);
             if buf.len() <= limit {
-                out.push(buf.as_slice().into())?;
+                row.push(buf.as_slice().into());
             }
         }
+        out.extend(row)?;
     }
     out.finish()
 }
@@ -641,17 +644,17 @@ mod tests {
         let mut b = Bounded::new();
         b.extend(singletons(0..n)).unwrap();
         b.extend(singletons(0..n)).unwrap();
-        b.push(Box::from([0, 1])).unwrap();
+        b.extend(vec![Box::from([0, 1])]).unwrap();
         assert_eq!(b.finish().unwrap().len(), MAX_CUT_SETS);
     }
 
     #[test]
     fn bounded_lists_minimise_only_past_the_threshold() {
         // Below the threshold nothing is minimised: duplicates stay until then,
-        // so a push costs no more than a `Vec::push`.
+        // so adding costs no more than a `Vec::extend`.
         let mut b = Bounded::new();
-        b.push(Box::from([7])).unwrap();
-        b.push(Box::from([7])).unwrap();
+        b.extend(vec![Box::from([7])]).unwrap();
+        b.extend(vec![Box::from([7])]).unwrap();
         assert_eq!(b.sets.len(), 2);
         assert_eq!(b.next, MAX_CUT_SETS);
 
