@@ -12,8 +12,8 @@
 //! Every `Q` of a gate uses the same expansion and truncation as the gate
 //! itself; divisions by zero give `x · ∞` as in PFTA.
 
-use super::compute::{self, Budget, Point, Term, Truncation};
 use super::EventResult;
+use super::compute::{self, Budget, Point, Term, Truncation};
 use crate::error::Result;
 
 /// The importance measures of one event in one gate, at every point.

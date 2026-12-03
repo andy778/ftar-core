@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use eframe::egui::vec2;
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::{Harness, kittest::Queryable};
 use ftar_core::EventType;
 use ftar_gui::App;
 use ftar_render::{Preferences, Symbol};

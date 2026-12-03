@@ -1,6 +1,6 @@
 //! Run a JSON script: `{ "steps": [ { "tool": "...", "args": {...} }, ... ] }`.
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::session::{Session, ToolError};
 

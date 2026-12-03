@@ -3,8 +3,8 @@
 
 use eframe::egui::vec2;
 use egui_kittest::{
-    kittest::{NodeT, Queryable},
     Harness,
+    kittest::{NodeT, Queryable},
 };
 use ftar_gui::{App, HelpState};
 
@@ -77,7 +77,7 @@ fn help_is_available_without_a_tree_and_help_menu_is_always_enabled() {
 #[test]
 fn help_menu_has_openftas_five_pages_that_open_their_guide_sections() {
     use eframe::egui::vec2;
-    use egui_kittest::{kittest::Queryable, Harness};
+    use egui_kittest::{Harness, kittest::Queryable};
     for (label, topic) in [
         ("Help on Help", "Help menu"),
         ("Index", "Overview"),

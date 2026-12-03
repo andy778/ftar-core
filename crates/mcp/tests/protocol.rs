@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use ftar_automation::Session;
-use ftar_mcp::{serve, Server, MAX_LINE, SUPPORTED_VERSIONS};
-use serde_json::{json, Value};
+use ftar_mcp::{MAX_LINE, SUPPORTED_VERSIONS, Server, serve};
+use serde_json::{Value, json};
 
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../core/tests/data");
 
@@ -52,9 +52,10 @@ fn initialize_negotiates_version_and_advertises_tools_only() {
 #[test]
 fn notifications_get_no_answer_and_ping_works() {
     let mut s = server();
-    assert!(s
-        .handle(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }))
-        .is_none());
+    assert!(
+        s.handle(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }))
+            .is_none()
+    );
     assert_eq!(req(&mut s, 7, "ping", json!({}))["result"], json!({}));
 }
 
@@ -159,9 +160,10 @@ fn batches_answer_requests_only() {
         (a[0]["id"].clone(), a[1]["id"].clone()),
         (json!(1), json!(2))
     );
-    assert!(s
-        .handle(&json!([{ "jsonrpc": "2.0", "method": "notifications/initialized" }]))
-        .is_none());
+    assert!(
+        s.handle(&json!([{ "jsonrpc": "2.0", "method": "notifications/initialized" }]))
+            .is_none()
+    );
 }
 
 #[test]

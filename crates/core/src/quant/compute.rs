@@ -88,11 +88,7 @@ fn done(r: usize, latest: f64, sum: f64, t: Truncation) -> bool {
 }
 
 fn sign(order: usize) -> f64 {
-    if order % 2 == 1 {
-        1.0
-    } else {
-        -1.0
-    }
+    if order % 2 == 1 { 1.0 } else { -1.0 }
 }
 
 /// Visit every `k`-combination of `terms`, giving the chosen indices.
@@ -280,11 +276,7 @@ pub(crate) fn intensity(
 
 /// `x / y`, where a zero `y` gives `x · ∞` (as PFTA's `robust_divide`).
 pub(crate) fn divide(x: f64, y: f64) -> f64 {
-    if y == 0.0 {
-        x * f64::INFINITY
-    } else {
-        x / y
-    }
+    if y == 0.0 { x * f64::INFINITY } else { x / y }
 }
 
 /// Drop sets that contain a smaller one, keep the rest in order of size.

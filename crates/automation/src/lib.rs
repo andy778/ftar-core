@@ -15,6 +15,6 @@ mod script;
 mod session;
 mod tools;
 
-pub use catalogue::{tools, ToolInfo};
-pub use script::{run_script, StepResult};
+pub use catalogue::{ToolInfo, tools};
+pub use script::{StepResult, run_script};
 pub use session::{Session, ToolError};

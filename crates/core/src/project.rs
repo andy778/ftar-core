@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::error::{Error, Result};
-use crate::model::{EventType, Node, PrimaryEventDb, Tree, MAX_DEPTH};
+use crate::model::{EventType, MAX_DEPTH, Node, PrimaryEventDb, Tree};
 use crate::parse::{parse_fta, parse_ped};
 
 /// Limits for loading files named *inside* a tree file (its database and its
@@ -233,15 +233,14 @@ fn load_tree(
 
 pub(crate) fn apply_ped_types(n: &mut Node, ped: &PrimaryEventDb) {
     use EventType::*;
-    if n.kind.is_primary() || matches!(n.kind, ConditionAnalysed | ConditionNotAnalysed) {
-        if let Some(e) = ped.events.get(&n.id) {
-            if matches!(
-                e.kind,
-                Basic | External | Undeveloped | ConditionAnalysed | ConditionNotAnalysed
-            ) {
-                n.kind = e.kind;
-            }
-        }
+    if (n.kind.is_primary() || matches!(n.kind, ConditionAnalysed | ConditionNotAnalysed))
+        && let Some(e) = ped.events.get(&n.id)
+        && matches!(
+            e.kind,
+            Basic | External | Undeveloped | ConditionAnalysed | ConditionNotAnalysed
+        )
+    {
+        n.kind = e.kind;
     }
     for c in &mut n.children {
         apply_ped_types(c, ped);
@@ -354,10 +353,10 @@ impl Document {
         let mut tree = self.tree.clone();
         let mut db = self.db.clone();
         let mut stack = Vec::new();
-        if let Some(p) = &self.path {
-            if let Ok(c) = p.canonicalize() {
-                stack.push(c);
-            }
+        if let Some(p) = &self.path
+            && let Ok(c) = p.canonicalize()
+        {
+            stack.push(c);
         }
         inline_transfers(&mut tree.root, &self.dir(), &mut db, &mut stack, opts)?;
         strip_transfer_out(&mut tree.root);
@@ -409,13 +408,13 @@ pub fn trees_using_event(
     opts: &LoadOptions,
 ) -> Result<EventUsage> {
     let io = |e: std::io::Error| Error::Io(format!("{}: {e}", dir.display()));
-    if let Some(root) = &opts.root {
-        if !dir.canonicalize().map_err(io)?.starts_with(root) {
-            return Err(Error::Io(format!(
-                "{}: outside the allowed directory",
-                dir.display()
-            )));
-        }
+    if let Some(root) = &opts.root
+        && !dir.canonicalize().map_err(io)?.starts_with(root)
+    {
+        return Err(Error::Io(format!(
+            "{}: outside the allowed directory",
+            dir.display()
+        )));
     }
     let want = database_key(dir, database);
     let mut files = Vec::new();

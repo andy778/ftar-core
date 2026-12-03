@@ -108,7 +108,7 @@ fn tree_file(db: &str, events: &[(&str, char)]) -> String {
 
 #[test]
 fn trees_using_an_event_share_its_database() {
-    use ftar_core::project::{trees_using_event, LoadOptions};
+    use ftar_core::project::{LoadOptions, trees_using_event};
     let dir = fresh_dir("event_usage");
     let w = |f: &str, s: String| std::fs::write(dir.join(f), s).unwrap();
     w(
@@ -160,7 +160,7 @@ fn trees_using_an_event_share_its_database() {
 
 #[test]
 fn trees_without_a_database_match_each_other() {
-    use ftar_core::project::{trees_using_event, LoadOptions};
+    use ftar_core::project::{LoadOptions, trees_using_event};
     let dir = fresh_dir("event_usage_none");
     std::fs::write(dir.join("a.fta"), tree_file("NULL", &[("X", 'B')])).unwrap();
     std::fs::write(dir.join("b.fta"), tree_file("own.ped", &[("X", 'B')])).unwrap();
@@ -171,7 +171,7 @@ fn trees_without_a_database_match_each_other() {
 
 #[test]
 fn event_usage_stays_inside_the_root() {
-    use ftar_core::project::{trees_using_event, LoadOptions};
+    use ftar_core::project::{LoadOptions, trees_using_event};
     let base = fresh_dir("event_usage_root");
     let inside = base.join("inside");
     std::fs::create_dir_all(&inside).unwrap();
@@ -236,7 +236,7 @@ fn copy_events_between_databases() {
 
 #[test]
 fn link_node_takes_id_and_type_and_asks_when_types_differ() {
-    use ftar_core::database::{link_node, LinkOutcome};
+    use ftar_core::database::{LinkOutcome, link_node};
     let mut p = lift();
     let leaf = ftar_core::edit::all_paths(&p.tree)
         .into_iter()

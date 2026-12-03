@@ -8,7 +8,7 @@
 use ftar_core::{PrimaryEventDb, Tree};
 
 use crate::prefs::Preferences;
-use crate::svg::{tree_svg, tree_svg_with, xml_escape, SvgOptions};
+use crate::svg::{SvgOptions, tree_svg, tree_svg_with, xml_escape};
 
 /// Never produce more sheets than this (the scale is reduced instead).
 pub const MAX_PAGES: usize = 64;

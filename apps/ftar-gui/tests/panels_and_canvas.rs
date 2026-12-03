@@ -5,10 +5,10 @@
 
 use std::path::PathBuf;
 
-use eframe::egui::{self, pos2, vec2, Key, Modifiers, PointerButton};
+use eframe::egui::{self, Key, Modifiers, PointerButton, pos2, vec2};
 use egui_kittest::{
-    kittest::{NodeT, Queryable},
     Harness,
+    kittest::{NodeT, Queryable},
 };
 use ftar_gui::{App, Tab};
 

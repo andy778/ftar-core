@@ -2,7 +2,7 @@
 //! Renders a tree to PNG (or SVG when `out` ends in .svg) - handy for looking at the drawing.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use ftar_core::project::Project;
-use ftar_render::{svg_to_png, tree_svg, SvgOptions};
+use ftar_render::{SvgOptions, svg_to_png, tree_svg};
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();

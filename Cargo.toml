@@ -1,10 +1,10 @@
 [workspace]
-resolver = "2"
+resolver = "3"
 members = ["crates/*", "apps/*", "xtask"]
 
 [workspace.package]
 version = "0.6.0"
-edition = "2021"
+edition = "2024"
 license = "GPL-2.0-or-later"
 rust-version = "1.95"
 repository = "https://github.com/andy778/ftar-core"

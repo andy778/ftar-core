@@ -5,11 +5,11 @@ use std::path::PathBuf;
 
 use eframe::egui::vec2;
 use egui_kittest::{
-    kittest::{NodeT, Queryable},
     Harness,
+    kittest::{NodeT, Queryable},
 };
-use ftar_core::edit::node_at;
 use ftar_core::EventType;
+use ftar_core::edit::node_at;
 use ftar_gui::App;
 
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/core/tests/data");

@@ -29,19 +29,11 @@ pub fn py_float(x: f64) -> String {
         };
     }
     let s = format!("{x}");
-    if s.contains('.') {
-        s
-    } else {
-        format!("{s}.0")
-    }
+    if s.contains('.') { s } else { format!("{s}.0") }
 }
 
 fn py_bool(b: bool) -> &'static str {
-    if b {
-        "True"
-    } else {
-        "False"
-    }
+    if b { "True" } else { "False" }
 }
 
 /// A text cell: tabs and line breaks become spaces, so a row stays a row.

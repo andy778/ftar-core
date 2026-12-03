@@ -4,7 +4,7 @@
 
 use eframe::egui;
 use ftar_render::{
-    print_pages_with, svg_to_rgba, Fit, Orientation, PageSetup, PageSize, MAX_PAGES,
+    Fit, MAX_PAGES, Orientation, PageSetup, PageSize, print_pages_with, svg_to_rgba,
 };
 
 use crate::app::App;
