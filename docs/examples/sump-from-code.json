@@ -1,0 +1,30 @@
+{
+  "steps": [
+    {"tool": "tree_new", "args": {"name": "sump-from-code"}},
+    {"tool": "tree_edit", "args": {"op": "set_id", "path": [], "id": "FLOOD"}},
+    {"tool": "tree_edit", "args": {"op": "set_text", "path": [], "text": "Basement floods during a storm"}},
+    {"tool": "tree_edit", "args": {"op": "set_note", "path": [], "note": "Written by an AI from docs/examples/sump-controller.rs. Probabilities are illustrative, per storm."}},
+    {"tool": "tree_edit", "args": {"op": "insert_child", "parent": [0], "kind": "basic", "id": "DISCHARGE_BLOCKED", "text": "Shared discharge pipe is blocked"}},
+    {"tool": "event_set", "args": {"id": "DISCHARGE_BLOCKED", "kind": "basic", "probability": 0.005, "description": "Shared discharge pipe is blocked"}},
+    {"tool": "tree_edit", "args": {"op": "insert_child", "parent": [0], "kind": "basic", "id": "LEVEL_SENSOR", "text": "The one level sensor reads low"}},
+    {"tool": "event_set", "args": {"id": "LEVEL_SENSOR", "kind": "basic", "probability": 0.01, "description": "The one level sensor reads low"}},
+    {"tool": "tree_edit", "args": {"op": "insert_child", "parent": [0], "kind": "basic", "id": "CONTROLLER", "text": "Controller board or firmware stops"}},
+    {"tool": "event_set", "args": {"id": "CONTROLLER", "kind": "basic", "probability": 0.002, "description": "Controller board or firmware stops"}},
+    {"tool": "tree_edit", "args": {"op": "insert_child", "parent": [0], "kind": "basic", "id": "MAIN_PUMP", "text": "Main pump motor fails with its relay on, so the backup is never started"}},
+    {"tool": "event_set", "args": {"id": "MAIN_PUMP", "kind": "basic", "probability": 0.02, "description": "Main pump motor fails with its relay on, so the backup is never started"}},
+    {"tool": "tree_edit", "args": {"op": "insert_child", "parent": [0], "kind": "intermediate", "id": "MAINS_AND_BACKUP", "text": "Mains is lost and the backup does not run"}},
+    {"tool": "tree_edit", "args": {"op": "insert_child", "parent": [0, 4], "kind": "and"}},
+    {"tool": "tree_edit", "args": {"op": "insert_child", "parent": [0, 4, 0], "kind": "basic", "id": "MAINS_LOST", "text": "Mains power is lost"}},
+    {"tool": "event_set", "args": {"id": "MAINS_LOST", "kind": "basic", "probability": 0.1, "description": "Mains power is lost"}},
+    {"tool": "tree_edit", "args": {"op": "insert_child", "parent": [0, 4, 0], "kind": "intermediate", "id": "BACKUP_FAILS", "text": "Backup pump does not run"}},
+    {"tool": "tree_edit", "args": {"op": "insert_child", "parent": [0, 4, 0, 1], "kind": "or"}},
+    {"tool": "tree_edit", "args": {"op": "insert_child", "parent": [0, 4, 0, 1, 0], "kind": "basic", "id": "BATTERY_FLAT", "text": "Backup battery is below 11.5 V"}},
+    {"tool": "event_set", "args": {"id": "BATTERY_FLAT", "kind": "basic", "probability": 0.05, "description": "Backup battery is below 11.5 V"}},
+    {"tool": "tree_edit", "args": {"op": "insert_child", "parent": [0, 4, 0, 1, 0], "kind": "basic", "id": "BACKUP_PUMP", "text": "Backup pump motor fails"}},
+    {"tool": "event_set", "args": {"id": "BACKUP_PUMP", "kind": "basic", "probability": 0.02, "description": "Backup pump motor fails"}},
+    {"tool": "tree_validate", "args": {}},
+    {"tool": "analysis_cutsets", "args": {}},
+    {"tool": "analysis_probability", "args": {}},
+    {"tool": "tree_save", "args": {"path": "sump-from-code.ftt"}}
+  ]
+}

@@ -1021,3 +1021,27 @@ fn copy_and_move_paste_branches() {
         .unwrap();
     assert_eq!(p["path"], json!([0, 0]));
 }
+
+/// docs/examples/sump-from-code.json holds the tool calls an agent made to build the tree in
+/// docs/AI-EXAMPLE.md. Replaying them must still write the committed `.ftt`.
+#[test]
+fn ai_example_script_rebuilds_the_committed_tree() {
+    let examples = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/examples");
+    let dir = std::env::temp_dir().join(format!("ftar_ai_example_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let script: Value = serde_json::from_str(
+        &std::fs::read_to_string(format!("{examples}/sump-from-code.json")).unwrap(),
+    )
+    .unwrap();
+    let mut s = Session::with_root(&dir).unwrap();
+    let steps = run_script(&mut s, &script);
+    assert!(
+        steps.iter().all(|r| r.outcome.is_ok()),
+        "{:?}",
+        steps.last().map(|r| r.to_json())
+    );
+    let built = std::fs::read_to_string(dir.join("sump-from-code.ftt")).unwrap();
+    let committed = std::fs::read_to_string(format!("{examples}/sump-from-code.ftt")).unwrap();
+    std::fs::remove_dir_all(&dir).ok();
+    assert_eq!(built, committed);
+}
