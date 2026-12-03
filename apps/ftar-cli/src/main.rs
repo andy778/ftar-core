@@ -196,6 +196,9 @@ fn print_probability(proj: &Project, o: &AnalysisOptions) -> Result<(), String> 
     if r.exact {
         println!("\nExact value : {:E}", r.top);
     }
+    if let Some(stop) = r.stopped {
+        println!("\n{}", stop.message());
+    }
     println!(
         "\nPrimary event analysis:\n {:<15} {:<20} Importance",
         "Event", "Failure contrib."

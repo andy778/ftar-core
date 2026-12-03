@@ -424,6 +424,10 @@ pub fn probability_report_text(
     if report.exact {
         let _ = write!(out, "\nExact value : {}\n", fmt_e(report.top));
     }
+    // ftar only: OpenFTA has no budget, so its reports never carry this line.
+    if let Some(stop) = report.stopped {
+        let _ = write!(out, "\n{}\n", stop.message());
+    }
 
     out.push_str("\n\nPrimary Event Analysis:\n\n");
     out.push_str(" Event          Failure contrib.    Importance\n\n");

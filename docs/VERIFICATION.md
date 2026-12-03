@@ -200,6 +200,15 @@ Known differences from PFTA:
     `simulate`; the GUI field is clamped). Tests: `ped_probabilities_out_of_range_are_parse_errors`,
     `unit_time_must_be_finite_and_not_negative`.
 
+23. **Inclusion-exclusion on large trees** (issue #175, found by a fault tree of ftar's own code): term `k` of `n` cut sets
+    sums over `C(n, k)` combinations (`ExprProb`, `…c:1094-1117`, the same in the C), so with the default 16 terms ftar ran
+    for hours past about 30 cut sets (32: 17 s, 40: unfinished). ftar now stops before a term that would take the total past
+    `MAX_COMBINATIONS` (10^8, about a second), keeps the partial sums so far (still upper and lower bounds), sets
+    `exact = false` and reports why in `ProbabilityReport::stopped`; the CLI, GUI, MCP tool and probability report print
+    it. Trees within the budget, including every example file, give the same terms as before. Tests:
+    `crates/core/tests/term_budget.rs`, `analysis_probability_reports_where_the_budget_stopped_it`,
+    `probability_tab_shows_the_stop`.
+
 ### Notes on the C snapshot
 
 * `generate_processing_pointers` (`item.c:190-233`) only links `process_sibling` for gates through the intermediate-event branch
