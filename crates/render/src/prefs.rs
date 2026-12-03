@@ -208,11 +208,7 @@ impl Preferences {
     }
 
     pub fn pen_colour(&self) -> Rgb {
-        if self.monochrome {
-            BLACK
-        } else {
-            self.pen
-        }
+        if self.monochrome { BLACK } else { self.pen }
     }
 
     pub fn background_colour(&self) -> Rgb {

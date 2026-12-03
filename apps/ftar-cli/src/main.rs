@@ -1,7 +1,7 @@
 use std::process::ExitCode;
 
-use ftar_core::analysis::{minimal_cut_sets_limited, probability_report, ProbabilityOptions};
-use ftar_core::montecarlo::{simulate, MonteCarloOptions};
+use ftar_core::analysis::{ProbabilityOptions, minimal_cut_sets_limited, probability_report};
+use ftar_core::montecarlo::{MonteCarloOptions, simulate};
 use ftar_core::project::Project;
 
 const USAGE: &str = "\
@@ -84,7 +84,7 @@ fn run() -> Result<(), String> {
                 "unknown command `{c}`
 
 {USAGE}"
-            ))
+            ));
         }
     }
     Ok(())
@@ -235,7 +235,7 @@ fn print_monte_carlo(proj: &Project, file: &str, o: &AnalysisOptions) -> Result<
 }
 
 fn automation(args: &[String]) -> Result<(), String> {
-    use ftar_automation::{run_script, tools, Session};
+    use ftar_automation::{Session, run_script, tools};
     use serde_json::Value;
 
     let mut root = None;
@@ -308,7 +308,7 @@ fn mcp(args: &[String]) -> Result<(), String> {
         (None, false) => {
             return Err(
                 "`ftar mcp` needs --root DIR (confines file access) or --unrestricted".into(),
-            )
+            );
         }
     };
     eprintln!("ftar mcp: serving on stdio (JSON-RPC, one message per line)");
@@ -354,7 +354,7 @@ fn unbundle(args: &[String]) -> Result<(), String> {
 
 fn draw(args: &[String]) -> Result<(), String> {
     use ftar_core::project::Document;
-    use ftar_render::{print_html, svg_to_png, tree_svg, PrintOptions, SvgOptions};
+    use ftar_render::{PrintOptions, SvgOptions, print_html, svg_to_png, tree_svg};
 
     let (tree_path, out) = match args {
         [t, o, ..] => (t, o),
@@ -463,7 +463,7 @@ fn convert(args: &[String]) -> Result<(), String> {
         match a.as_str() {
             "--inline" => inline = true,
             o if o.starts_with("--") => {
-                return Err(format!("unknown option `{o}` for `ftar convert`"))
+                return Err(format!("unknown option `{o}` for `ftar convert`"));
             }
             f => files.push(f),
         }
@@ -513,7 +513,7 @@ fn convert(args: &[String]) -> Result<(), String> {
 
 /// `ftar time <tree> [options]`: PFTA's time-dependent quantification.
 fn time(args: &[String]) -> Result<(), String> {
-    use ftar_core::quant::{analyse_document, tsv, QuantOptions};
+    use ftar_core::quant::{QuantOptions, analyse_document, tsv};
     let mut it = args.iter();
     let file = it.next().ok_or("usage: ftar time <tree> [options]")?;
     let mut o = QuantOptions::default();

@@ -22,7 +22,7 @@
 
 use std::fmt;
 
-use crate::model::{EventType, Node, Tree, MAX_DEPTH};
+use crate::model::{EventType, MAX_DEPTH, Node, Tree};
 
 /// Index path from the root to a node.
 pub type Path = Vec<usize>;

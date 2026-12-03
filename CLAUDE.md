@@ -15,7 +15,7 @@ ftar is a Rust port of OpenFTA, an unmaintained fault tree analysis tool (Java G
 - Releases: bump `version` under `[workspace.package]` in the root `Cargo.toml` (every app and library crate inherits it; the tag must match), tag `vX.Y.Z`, push the tag; `.github/workflows/release.yml` builds and publishes. Never edit CI in a feature PR (AGENTS.md).
 
 ## Conventions
-- Rust edition 2021, `unsafe_code = "forbid"`, workspace lints, no JS/TS.
+- Rust edition 2024, `unsafe_code = "forbid"`, workspace lints, no JS/TS.
 - Scope builds/tests to the crates you touched while iterating (`cargo test -p ftar-core`); run the full gate before committing.
 - Test data in `tests/data/` are OpenFTA's own examples (GPL).
 - Update the README status checklist when a capability lands.

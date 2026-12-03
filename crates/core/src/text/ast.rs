@@ -381,7 +381,7 @@ fn paragraphs(text: &str) -> Result<Vec<Paragraph>> {
                 return Err(err(
                     ln,
                     format!("unknown paragraph `{h}` (Gate, Event or Model)"),
-                ))
+                ));
             }
         };
         out.push(Paragraph {
@@ -685,7 +685,7 @@ fn take_model(p: &mut Paragraph) -> Result<Option<Model>> {
             return Err(err(
                 tl,
                 format!("unknown model type `{t}` (Fixed, ConstantRate, True or False)"),
-            ))
+            ));
         }
     }))
 }
@@ -786,7 +786,7 @@ fn event_def(mut p: Paragraph) -> Result<EventDef> {
             return Err(err(
                 l,
                 "give `model` or the event's own model keys, not both",
-            ))
+            ));
         }
         (Some((m, l)), None) => {
             check_id(&m, l)?;
@@ -847,7 +847,7 @@ fn gate_def(mut p: Paragraph) -> Result<GateDef> {
             return Err(err(
                 l,
                 "`gate_id` needs a `type` of OpenFTA's (AND, OR, XOR, INHIBIT, PRIORITY_AND)",
-            ))
+            ));
         }
         Some((g, l)) => {
             check_id(&g, l)?;
@@ -867,10 +867,11 @@ fn gate_def(mut p: Paragraph) -> Result<GateDef> {
             }
         }
     }
-    if let Some(l) = type_line {
-        if gate_type == GateType::Null && inputs.len() != 1 {
-            return Err(err(l, "a NULL gate has exactly one input"));
-        }
+    if let Some(l) = type_line
+        && gate_type == GateType::Null
+        && inputs.len() != 1
+    {
+        return Err(err(l, "a NULL gate has exactly one input"));
     }
     let (id, line) = (p.id.clone(), p.line);
     p.finish()?;

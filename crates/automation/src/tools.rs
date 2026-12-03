@@ -3,17 +3,17 @@
 use std::path::Path;
 
 use ftar_core::analysis::{
-    minimal_cut_sets_limited, probability_report, CutSet, ProbabilityOptions,
+    CutSet, ProbabilityOptions, minimal_cut_sets_limited, probability_report,
 };
 use ftar_core::edit::{self, History};
-use ftar_core::montecarlo::{simulate, Method, MonteCarloOptions};
+use ftar_core::montecarlo::{Method, MonteCarloOptions, simulate};
 use ftar_core::project::{Document, LoadOptions, Project};
 use ftar_core::report;
 use ftar_core::write::{write_fta, write_ped};
 use ftar_core::{EventType, Node, PrimaryEvent, PrimaryEventDb, Tree};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
-use crate::args::{kind_name, parse_kind, Args};
+use crate::args::{Args, kind_name, parse_kind};
 use crate::session::{Doc, Session, ToolError};
 
 const MAX_TRIALS: u64 = 1_000_000_000;
@@ -785,7 +785,7 @@ fn mc_opts(a: &Args) -> Result<MonteCarloOptions, ToolError> {
             Some(m) => {
                 return Err(ToolError::args(format!(
                     "unknown method `{m}` (first_failure, direct)"
-                )))
+                )));
             }
         },
     })
@@ -945,7 +945,7 @@ fn tree_export(s: &mut Session, a: &Args) -> Result<Value, ToolError> {
         other => {
             return Err(ToolError::args(format!(
                 "unknown format `{other}` (png, svg, html; or use a matching file extension)"
-            )))
+            )));
         }
     };
     std::fs::write(&path, &bytes)

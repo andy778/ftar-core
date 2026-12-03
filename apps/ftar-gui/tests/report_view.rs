@@ -5,8 +5,8 @@ use std::path::PathBuf;
 
 use eframe::egui::vec2;
 use egui_kittest::{
-    kittest::{NodeT, Queryable},
     Harness,
+    kittest::{NodeT, Queryable},
 };
 use ftar_core::report::ReportKind;
 use ftar_gui::{App, Tab};
@@ -112,9 +112,11 @@ fn report_print_writes_the_saved_report_as_its_own_page() {
     // the page shows the saved file, not a fresh analysis
     std::fs::write(dir.join("theatre.prp"), "edited <on> disk").unwrap();
     let page = app.prepare_report_print(ReportKind::Probability).unwrap();
-    assert!(std::fs::read_to_string(page)
-        .unwrap()
-        .contains("edited &lt;on&gt; disk"));
+    assert!(
+        std::fs::read_to_string(page)
+            .unwrap()
+            .contains("edited &lt;on&gt; disk")
+    );
     let _ = saved;
     let _ = std::fs::remove_dir_all(&dir);
 }

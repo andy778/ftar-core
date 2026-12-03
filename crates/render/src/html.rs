@@ -4,7 +4,7 @@
 
 use ftar_core::{PrimaryEventDb, Tree};
 
-use crate::page::{print_pages_with, PageSetup};
+use crate::page::{PageSetup, print_pages_with};
 use crate::prefs::Preferences;
 use crate::svg::xml_escape;
 

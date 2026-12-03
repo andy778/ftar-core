@@ -4,9 +4,9 @@
 
 use std::path::{Path, PathBuf};
 
-use ftar_core::analysis::{minimal_cut_sets, probability_report, ProbabilityOptions};
+use ftar_core::analysis::{ProbabilityOptions, minimal_cut_sets, probability_report};
 use ftar_core::project::{Document, Project};
-use ftar_core::text::{parse_text, write_text, Extras, MAX_NODES};
+use ftar_core::text::{Extras, MAX_NODES, parse_text, write_text};
 use ftar_core::{Error, PrimaryEventDb, Tree};
 
 fn data_dir() -> PathBuf {

@@ -12,7 +12,7 @@ use ftar_core::write::write_ped;
 use ftar_core::{EventType, PrimaryEvent, PrimaryEventDb};
 
 use crate::app::{App, EventForm};
-use crate::toolbar::{icon_button, Icon};
+use crate::toolbar::{Icon, icon_button};
 use crate::ui::open_with_default_app;
 
 /// State of the database window. It holds its own database, independent of
@@ -181,10 +181,10 @@ impl App {
     }
 
     fn ped_print_now(&mut self) {
-        if let Ok(p) = self.ped_prepare_print() {
-            if let Err(e) = open_with_default_app(&p, &self.prefs.browser) {
-                self.ped.error = Some(format!("could not open the print page: {e}"));
-            }
+        if let Ok(p) = self.ped_prepare_print()
+            && let Err(e) = open_with_default_app(&p, &self.prefs.browser)
+        {
+            self.ped.error = Some(format!("could not open the print page: {e}"));
         }
     }
 

@@ -609,16 +609,17 @@ fn draw_node(b: &mut Builder, p: &Placed, db: &PrimaryEventDb, opts: &SceneOptio
     // id above the symbol, right of the connector (`draw_id`)
     let id_y = p.top - 1.35 * FONT;
     b.text([p.x + FONT / 2.0, id_y], FONT, Anchor::Start, false, &n.id);
-    if opts.probabilities && n.kind.is_primary() {
-        if let Some(e) = db.events.get(&n.id) {
-            b.text(
-                [p.x + 1.5 * FONT, p.top - 0.3 * FONT],
-                FONT,
-                Anchor::Start,
-                false,
-                &format_g(e.probability),
-            );
-        }
+    if opts.probabilities
+        && n.kind.is_primary()
+        && let Some(e) = db.events.get(&n.id)
+    {
+        b.text(
+            [p.x + 1.5 * FONT, p.top - 0.3 * FONT],
+            FONT,
+            Anchor::Start,
+            false,
+            &format_g(e.probability),
+        );
     }
     // description inside the symbol, centred (`draw_symbol_text`)
     // (no lines for an empty description or a symbol without a text area)

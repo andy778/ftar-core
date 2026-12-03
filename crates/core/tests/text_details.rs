@@ -3,11 +3,11 @@
 //! parameter checks, what makes a file a PFTA file, and how values are
 //! written. (Each pins down behaviour a mutation test found unchecked.)
 
-use ftar_core::text::{
-    is_pfta_id, parse_text, parse_text_ast, pfta_obstacles, write_text, Distribution, EventModel,
-    GateType, Model, Param,
-};
 use ftar_core::EventType;
+use ftar_core::text::{
+    Distribution, EventModel, GateType, Model, Param, is_pfta_id, parse_text, parse_text_ast,
+    pfta_obstacles, write_text,
+};
 
 fn gate_type(src: &str) -> GateType {
     parse_text_ast(

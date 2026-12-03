@@ -4,9 +4,9 @@
 use std::path::PathBuf;
 
 use eframe::egui::vec2;
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::{Harness, kittest::Queryable};
 use ftar_core::report::ReportKind;
-use ftar_gui::{chart_points, App, Curve, Tab};
+use ftar_gui::{App, Curve, Tab, chart_points};
 
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/core/tests/data");
 
@@ -203,8 +203,8 @@ fn switching_tabs_keeps_the_report_kind_of_the_openfta_tabs() {
 
 // ------------------------------------------------------------- details
 
-use eframe::egui::{pos2, Rect};
-use ftar_gui::{chart_shape, fmt_time, gate_title, TimeView};
+use eframe::egui::{Rect, pos2};
+use ftar_gui::{TimeView, chart_shape, fmt_time, gate_title};
 
 #[test]
 fn settings_map_to_options() {

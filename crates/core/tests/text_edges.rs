@@ -3,7 +3,7 @@
 //! messages, and what the writer refuses (each pins down behaviour a
 //! mutation test found unchecked).
 
-use ftar_core::text::{parse_text, Extras, MAX_NODES};
+use ftar_core::text::{Extras, MAX_NODES, parse_text};
 use ftar_core::{Error, EventType, Node, PrimaryEventDb, Tree};
 
 fn parse(s: &str) -> Result<(Tree, PrimaryEventDb), Error> {

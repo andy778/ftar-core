@@ -6,11 +6,11 @@ use std::path::PathBuf;
 
 use eframe::egui::vec2;
 use egui_kittest::{
-    kittest::{NodeT, Queryable},
     Harness,
+    kittest::{NodeT, Queryable},
 };
-use ftar_core::analysis::{probability_report, ProbabilityOptions};
 use ftar_core::EventType;
+use ftar_core::analysis::{ProbabilityOptions, probability_report};
 use ftar_gui::{App, Pending, Tab};
 
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/core/tests/data");
@@ -148,9 +148,11 @@ fn build_a_tree_save_reopen_and_analyse() {
     // Save As .ftt: the text format, tree and events in one file.
     let text = dir.join("t.ftt");
     again.save_as(text.clone()).unwrap();
-    assert!(std::fs::read_to_string(&text)
-        .unwrap()
-        .contains("- label: first"));
+    assert!(
+        std::fs::read_to_string(&text)
+            .unwrap()
+            .contains("- label: first")
+    );
     let mut third = App::default();
     third.open(text);
     assert_eq!(third.doc.as_ref().unwrap().db.events.len(), 2);
@@ -405,10 +407,11 @@ fn every_report_kind_renders_and_is_reproducible() {
         assert!(a.contains("Tree   : theatre"), "{kind:?}\n{a}");
         assert!(a.contains("Time   : T"), "{kind:?}");
     }
-    assert!(app
-        .report_text(ReportKind::Probability, "")
-        .unwrap()
-        .contains("Exact value"));
+    assert!(
+        app.report_text(ReportKind::Probability, "")
+            .unwrap()
+            .contains("Exact value")
+    );
 }
 
 #[test]
@@ -456,10 +459,12 @@ fn report_controls_are_present_and_disabled_without_a_tree() {
         .with_size(vec2(1280.0, 800.0))
         .build_eframe(|_| App::default());
     empty.run();
-    assert!(empty
-        .get_by_label("Export report...")
-        .accesskit_node()
-        .is_disabled());
+    assert!(
+        empty
+            .get_by_label("Export report...")
+            .accesskit_node()
+            .is_disabled()
+    );
 }
 
 // -------------------------------------------------------------------- fit
@@ -601,10 +606,11 @@ fn file_menu_save_and_exports_are_disabled_when_there_is_nothing_to_save() {
             );
         }
     }
-    assert!(h
-        .get_by_label("Export Monte Carlo failure modes (CSV)...")
-        .accesskit_node()
-        .is_disabled());
+    assert!(
+        h.get_by_label("Export Monte Carlo failure modes (CSV)...")
+            .accesskit_node()
+            .is_disabled()
+    );
 }
 
 #[test]
@@ -634,17 +640,19 @@ fn monte_carlo_tab_selects_its_report_and_shows_failure_modes() {
     h.get_by_label("Monte Carlo").click();
     h.run();
     assert_eq!(h.state().report_kind, ReportKind::MonteCarlo);
-    assert!(h
-        .get_by_label("Export failure modes (CSV)...")
-        .accesskit_node()
-        .is_disabled());
+    assert!(
+        h.get_by_label("Export failure modes (CSV)...")
+            .accesskit_node()
+            .is_disabled()
+    );
     h.get_by_label("Run").click();
     h.run();
     h.get_by_label_contains("Failure modes (");
-    assert!(!h
-        .get_by_label("Export failure modes (CSV)...")
-        .accesskit_node()
-        .is_disabled());
+    assert!(
+        !h.get_by_label("Export failure modes (CSV)...")
+            .accesskit_node()
+            .is_disabled()
+    );
     h.get_by_label("Probability").click();
     h.run();
     assert_eq!(h.state().report_kind, ReportKind::Probability);
@@ -677,9 +685,10 @@ fn failure_modes_csv_is_well_formed_and_consistent() {
         .map(|l| l.split(',').nth(2).unwrap().parse::<f64>().unwrap())
         .sum();
     assert!((p - r.probability).abs() < 1e-12);
-    assert!(app
-        .default_modes_csv_name()
-        .ends_with("theatre_failure_modes.csv"));
+    assert!(
+        app.default_modes_csv_name()
+            .ends_with("theatre_failure_modes.csv")
+    );
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -752,18 +761,22 @@ fn export_png_and_svg_from_the_edited_tree() {
     let png = dir.join("t.png");
     app.export_image(&svg).unwrap();
     app.export_image(&png).unwrap();
-    assert!(std::fs::read_to_string(&svg)
-        .unwrap()
-        .contains("MAINS_FAIL"));
+    assert!(
+        std::fs::read_to_string(&svg)
+            .unwrap()
+            .contains("MAINS_FAIL")
+    );
     let bytes = std::fs::read(&png).unwrap();
     assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
     // the export follows edits: a renamed event shows up in the new drawing
     app.select(Some(vec![0, 1]));
     app.set_id("RENAMED_EVENT");
     app.export_image(&svg).unwrap();
-    assert!(std::fs::read_to_string(&svg)
-        .unwrap()
-        .contains("RENAMED_EVENT"));
+    assert!(
+        std::fs::read_to_string(&svg)
+            .unwrap()
+            .contains("RENAMED_EVENT")
+    );
     // a larger scale gives a larger file
     app.image_scale = 3.0;
     app.export_image(&png).unwrap();
@@ -780,9 +793,10 @@ fn image_export_reports_errors() {
     assert!(app.export_image(std::path::Path::new("x.bmp")).is_err());
     assert!(app.error.as_deref().unwrap().contains(".png, .jpg or .svg"));
     app.image_scale = 0.0;
-    assert!(app
-        .export_image(&std::env::temp_dir().join("ftar_zero_scale.png"))
-        .is_err());
+    assert!(
+        app.export_image(&std::env::temp_dir().join("ftar_zero_scale.png"))
+            .is_err()
+    );
     app.image_scale = 1.0;
     let bad = std::env::temp_dir()
         .join("ftar_no_such_dir_abc")
@@ -941,9 +955,10 @@ fn events_show_which_database_they_come_from_and_it_can_be_changed() {
     let mut app = App::default();
     app.open(data("lift.fta"));
     assert_eq!(app.event_origin("DOD_1"), "Data from database lift.ped");
-    assert!(app
-        .event_origin("NO_SUCH")
-        .contains("Not in database lift.ped"));
+    assert!(
+        app.event_origin("NO_SUCH")
+            .contains("Not in database lift.ped")
+    );
 
     app.set_database("other.ped");
     assert_eq!(
@@ -1186,7 +1201,7 @@ fn overview_shows_the_whole_tree_and_clicking_moves_the_view() {
     h.run();
     assert!(h.state().overview_open);
     h.get_by_label("Tree Overview"); // the window title
-                                     // click near the right edge of the overview: the view moves to the right side of the tree
+    // click near the right edge of the overview: the view moves to the right side of the tree
     use eframe::egui::{Event, Modifiers, PointerButton, Pos2};
     let before = h.state().visible_world().center().x;
     let win = h
@@ -1278,13 +1293,14 @@ fn pasting_into_another_tree_brings_the_event_data() {
         app.can_paste(),
         "the clipboard survives opening another tree"
     );
-    assert!(!app
-        .doc
-        .as_ref()
-        .unwrap()
-        .db
-        .events
-        .contains_key("MAINS_FAIL"));
+    assert!(
+        !app.doc
+            .as_ref()
+            .unwrap()
+            .db
+            .events
+            .contains_key("MAINS_FAIL")
+    );
     app.select(Some(vec![0]));
     app.paste();
     assert!(app.error.is_none(), "{:?}", app.error);

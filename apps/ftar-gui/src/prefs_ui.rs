@@ -60,8 +60,8 @@ impl App {
                                 .desired_width(220.0),
                         )
                         .labelled_by(l.id);
-                        if ui.button("Browse...").clicked() {
-                            if let Some(f) = crate::desktop::FileDialog::new().pick_file() {
+                        if ui.button("Browse...").clicked()
+                            && let Some(f) = crate::desktop::FileDialog::new().pick_file() {
                                 let name = f.to_string_lossy();
                                 p.browser = if name.contains(' ') {
                                     format!("\"{name}\"")
@@ -69,7 +69,6 @@ impl App {
                                     name.into_owned()
                                 };
                             }
-                        }
                     });
                     ui.weak("Help and print pages open with this command; the page is added at the end.");
                 });

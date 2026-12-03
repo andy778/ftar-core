@@ -47,8 +47,8 @@ pub mod convert;
 use std::path::Path;
 
 pub use ast::{
-    is_pfta_id, Ast, Distribution, EventDef, EventModel, GateDef, GateType, Model, ModelDef, Param,
-    Props, Rate,
+    Ast, Distribution, EventDef, EventModel, GateDef, GateType, Model, ModelDef, Param, Props,
+    Rate, is_pfta_id,
 };
 pub use convert::{EventExtra, Extras, GateExtra, MAX_NODES};
 

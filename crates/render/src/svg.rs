@@ -5,8 +5,8 @@ use std::fmt::Write as _;
 
 use ftar_core::{PrimaryEventDb, Tree};
 
-use crate::prefs::{hex, Preferences};
-use crate::scene::{tree_scene, Anchor, Prim, SceneOptions};
+use crate::prefs::{Preferences, hex};
+use crate::scene::{Anchor, Prim, SceneOptions, tree_scene};
 
 pub use crate::scene::wrap;
 

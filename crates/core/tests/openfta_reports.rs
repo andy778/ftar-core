@@ -10,7 +10,7 @@
 use std::path::{Path, PathBuf};
 
 use ftar_core::project::Project;
-use ftar_core::report::{generate, ReportKind, ReportParams};
+use ftar_core::report::{ReportKind, ReportParams, generate};
 
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data");
 
@@ -198,19 +198,25 @@ fn comparison_notices_layout_and_number_changes() {
 #[test]
 fn term_values_alone_get_the_term_tolerance() {
     let ours = " 4 terms   -2.704429E-07   = 2.720230E-03 (lower bound)";
-    assert!(same(
-        ours,
-        " 4 terms   -2.704493E-07   = 2.720231E-03 (lower bound)"
-    )
-    .is_ok());
-    assert!(same(
-        ours,
-        " 4 terms   -2.704429E-07   = 2.720330E-03 (lower bound)"
-    )
-    .is_err());
-    assert!(same(
-        ours,
-        " 4 terms   -2.714429E-07   = 2.720230E-03 (lower bound)"
-    )
-    .is_err());
+    assert!(
+        same(
+            ours,
+            " 4 terms   -2.704493E-07   = 2.720231E-03 (lower bound)"
+        )
+        .is_ok()
+    );
+    assert!(
+        same(
+            ours,
+            " 4 terms   -2.704429E-07   = 2.720330E-03 (lower bound)"
+        )
+        .is_err()
+    );
+    assert!(
+        same(
+            ours,
+            " 4 terms   -2.714429E-07   = 2.720230E-03 (lower bound)"
+        )
+        .is_err()
+    );
 }

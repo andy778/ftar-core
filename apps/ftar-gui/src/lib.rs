@@ -17,12 +17,12 @@ mod ui;
 
 use std::path::PathBuf;
 
-pub use app::{ctime_text, App, Clip, Pending, Tab};
+pub use app::{App, Clip, Pending, Tab, ctime_text};
 use eframe::egui;
 pub use ped::PedWindow;
 pub use preview::PrintPreview;
 pub use time_view::{
-    chart_for, chart_points, chart_shape, fmt_time, gate_title, ChartShape, Curve, TimeView,
+    ChartShape, Curve, TimeView, chart_for, chart_points, chart_shape, fmt_time, gate_title,
 };
 pub use ui::browser_command;
 

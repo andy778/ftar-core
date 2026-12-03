@@ -18,12 +18,12 @@ pub mod prefs;
 pub mod scene;
 pub mod svg;
 
-pub use html::{print_html, print_html_with, report_html, PrintOptions};
+pub use html::{PrintOptions, print_html, print_html_with, report_html};
 pub use page::{
-    page_count, page_grid, print_pages, print_pages_with, Fit, Orientation, PageSetup, PageSize,
-    MAX_PAGES,
+    Fit, MAX_PAGES, Orientation, PageSetup, PageSize, page_count, page_grid, print_pages,
+    print_pages_with,
 };
-pub use png::{svg_to_jpeg, svg_to_png, svg_to_rgba, RenderError};
+pub use png::{RenderError, svg_to_jpeg, svg_to_png, svg_to_rgba};
 pub use prefs::{Preferences, Symbol, Theme};
-pub use scene::{tree_scene, Scene, SceneOptions};
-pub use svg::{tree_svg, tree_svg_with, SvgOptions};
+pub use scene::{Scene, SceneOptions, tree_scene};
+pub use svg::{SvgOptions, tree_svg, tree_svg_with};

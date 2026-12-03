@@ -4,8 +4,8 @@
 use ftar_core::edit::new_node;
 use ftar_core::project::{Document, Project};
 use ftar_core::{EventType, PrimaryEventDb, Tree};
-use ftar_render::scene::{format_g, triangulate, Prim, UNIT};
-use ftar_render::{tree_scene, Scene, SceneOptions};
+use ftar_render::scene::{Prim, UNIT, format_g, triangulate};
+use ftar_render::{Scene, SceneOptions, tree_scene};
 
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../core/tests/data");
 
@@ -77,14 +77,16 @@ fn layout_follows_openfta_spacing() {
     let top = item(&s, &[]);
     let gate = item(&s, &[0]);
     let relay = item(&s, &[0, 0, 0, 0]);
-    let gen = item(&s, &[0, 0, 0, 1]);
+    let generator = item(&s, &[0, 0, 0, 1]);
     // one unit between rows (symbols hang from their top centre)
     assert!((gate.bbox[1] - top.bbox[1] - UNIT).abs() < 0.01);
     // 1.4 units between columns
-    assert!((centre_x(gen.bbox) - centre_x(relay.bbox) - 1.4 * UNIT).abs() < 0.01);
+    assert!((centre_x(generator.bbox) - centre_x(relay.bbox) - 1.4 * UNIT).abs() < 0.01);
     // parents are centred over their children
     let or = item(&s, &[0, 0, 0]);
-    assert!((centre_x(or.bbox) - (centre_x(relay.bbox) + centre_x(gen.bbox)) / 2.0).abs() < 0.01);
+    assert!(
+        (centre_x(or.bbox) - (centre_x(relay.bbox) + centre_x(generator.bbox)) / 2.0).abs() < 0.01
+    );
 }
 
 #[test]
@@ -153,9 +155,11 @@ fn every_kind_draws_and_concave_gates_fill() {
     c_path.push(0);
     let c = item(&s, &c_path);
     assert!(c.bbox[0] > h.bbox[2]);
-    assert!(s.prims[c.prims.clone()]
-        .iter()
-        .any(|p| matches!(p, Prim::Path { dashed: true, .. })));
+    assert!(
+        s.prims[c.prims.clone()]
+            .iter()
+            .any(|p| matches!(p, Prim::Path { dashed: true, .. }))
+    );
 }
 
 #[test]

@@ -5,9 +5,9 @@
 //! exact failure intensity `ω = Σ ω_e (Q(e failed) − Q(e working))`.
 
 use ftar_core::project::Document;
-use ftar_core::quant::{analyse, analyse_document, tsv, QuantOptions, QuantReport};
+use ftar_core::quant::{QuantOptions, QuantReport, analyse, analyse_document, tsv};
 use ftar_core::text::{
-    parse_text, parse_text_ast, pfta_obstacles, write_text, Ast, GateType, Model, Param,
+    Ast, GateType, Model, Param, parse_text, parse_text_ast, pfta_obstacles, write_text,
 };
 
 fn report(src: &str) -> QuantReport {
@@ -513,8 +513,7 @@ fn a_huge_expansion_is_refused_not_run() {
 
 #[test]
 fn sampling_is_reproducible_and_has_the_right_mean() {
-    let src =
-        "- times: 1, 2\n- seed: abc\n- sample_size: 4000\n\nGate: T\n- type: OR\n- inputs: A\n\n\
+    let src = "- times: 1, 2\n- seed: abc\n- sample_size: 4000\n\nGate: T\n- type: OR\n- inputs: A\n\n\
 Event: A\n- model_type: Fixed\n- probability: uniform(lower=0.1, upper=0.3)\n- intensity: 0\n";
     let r = report(src);
     let t = gate(&r, "T");
@@ -799,15 +798,19 @@ fn events_in_cut_sets_need_a_model() {
     let e =
         run("Gate: T\n- type: OR\n- inputs: A, B\n\nEvent: A\n- probability: 0.1\n\nEvent: B\n");
     assert!(e.contains("event `B` has no probability or model"), "{e}");
-    let e = run("Gate: T\n- type: OR\n- inputs: A, x.fta\n\nEvent: A\n- probability: 0.1\n\nEvent: x.fta\n- type: transfer_in\n");
+    let e = run(
+        "Gate: T\n- type: OR\n- inputs: A, x.fta\n\nEvent: A\n- probability: 0.1\n\nEvent: x.fta\n- type: transfer_in\n",
+    );
     assert!(e.contains("`x.fta` is not inlined"), "{e}");
     // An event without a model that no cut set uses is fine.
     let ok = "Gate: T\n- type: OR\n- inputs: A\n\nEvent: A\n- probability: 0.1\n\nEvent: SPARE\n";
-    assert!(analyse(
-        &parse_text_ast(ok.as_bytes()).unwrap(),
-        &QuantOptions::default()
-    )
-    .is_ok());
+    assert!(
+        analyse(
+            &parse_text_ast(ok.as_bytes()).unwrap(),
+            &QuantOptions::default()
+        )
+        .is_ok()
+    );
 }
 
 #[test]

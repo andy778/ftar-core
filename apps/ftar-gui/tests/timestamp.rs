@@ -1,7 +1,7 @@
 //! Report header timestamps keep C `ctime` layout after replacing chrono (#36).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use ftar_gui::{ctime_text, App};
+use ftar_gui::{App, ctime_text};
 
 fn at(s: &str) -> String {
     ctime_text(&s.parse().expect("valid zoned time"))
