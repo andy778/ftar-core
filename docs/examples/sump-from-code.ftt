@@ -1,0 +1,60 @@
+# ftar fault tree, text format (docs/TEXT-FORMAT.md)
+- times: 1
+- note: Written by an AI from docs/examples/sump-controller.rs. Probabilities are illustrative, per storm.
+
+Gate: FLOOD
+- label: Basement floods during a storm
+- type: OR
+- inputs: DISCHARGE_BLOCKED, LEVEL_SENSOR, CONTROLLER, MAIN_PUMP, MAINS_AND_BACKUP
+
+Gate: MAINS_AND_BACKUP
+- label: Mains is lost and the backup does not run
+- type: AND
+- inputs: MAINS_LOST, BACKUP_FAILS
+
+Gate: BACKUP_FAILS
+- label: Backup pump does not run
+- type: OR
+- inputs: BATTERY_FLAT, BACKUP_PUMP
+
+Event: DISCHARGE_BLOCKED
+- label: Shared discharge pipe is blocked
+- model_type: Fixed
+- probability: 0.005
+- intensity: 0
+
+Event: LEVEL_SENSOR
+- label: The one level sensor reads low
+- model_type: Fixed
+- probability: 0.01
+- intensity: 0
+
+Event: CONTROLLER
+- label: Controller board or firmware stops
+- model_type: Fixed
+- probability: 0.002
+- intensity: 0
+
+Event: MAIN_PUMP
+- label: Main pump motor fails with its relay on, so the backup is never started
+- model_type: Fixed
+- probability: 0.02
+- intensity: 0
+
+Event: MAINS_LOST
+- label: Mains power is lost
+- model_type: Fixed
+- probability: 0.1
+- intensity: 0
+
+Event: BATTERY_FLAT
+- label: Backup battery is below 11.5 V
+- model_type: Fixed
+- probability: 0.05
+- intensity: 0
+
+Event: BACKUP_PUMP
+- label: Backup pump motor fails
+- model_type: Fixed
+- probability: 0.02
+- intensity: 0
