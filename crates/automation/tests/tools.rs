@@ -1089,3 +1089,27 @@ fn ai_example_script_rebuilds_the_committed_tree() {
     std::fs::remove_dir_all(&dir).ok();
     assert_eq!(built, committed);
 }
+
+/// `max_order` that leaves out cut sets is reported in `order_limited` (#176).
+#[test]
+fn analysis_probability_reports_an_order_limit_that_left_cut_sets_out() {
+    let examples = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/examples");
+    let mut s = Session::with_root(examples).unwrap();
+    s.call("tree_open", &json!({ "path": "sump-from-code.ftt" }))
+        .unwrap();
+    let p = s
+        .call("analysis_probability", &json!({ "max_order": 1 }))
+        .unwrap();
+    assert_eq!(p["exact"], true);
+    assert_eq!(p["order_limited"]["max_order"], 1);
+    assert!(
+        p["order_limited"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("lower bound")
+    );
+    let full = s
+        .call("analysis_probability", &json!({ "max_order": 2 }))
+        .unwrap();
+    assert_eq!(full["order_limited"], Value::Null);
+}

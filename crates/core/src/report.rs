@@ -428,6 +428,10 @@ pub fn probability_report_text(
     if let Some(stop) = report.stopped {
         let _ = write!(out, "\n{}\n", stop.message());
     }
+    // ftar only, as above: OpenFTA prints "Exact value" without this.
+    if let Some(order) = report.order_limited {
+        let _ = write!(out, "\n{}\n", crate::analysis::order_limit_note(order));
+    }
 
     out.push_str("\n\nPrimary Event Analysis:\n\n");
     out.push_str(" Event          Failure contrib.    Importance\n\n");

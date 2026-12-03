@@ -209,6 +209,15 @@ Known differences from PFTA:
     `crates/core/tests/term_budget.rs`, `analysis_probability_reports_where_the_budget_stopped_it`,
     `probability_tab_shows_the_stop`.
 
+25. **"Exact value" under an order limit** (issue #176, found by a fault tree of ftar's own code): with an order limit
+    that leaves out cut sets, the C and ftar print "Exact value" for the union of the cut sets up to that order, which
+    is a lower bound on the tree's top probability (`ProbabilityAnalysis.c:274`). ftar keeps the numbers and the label,
+    and now also says so: cut set generation records whether the limit left a candidate out
+    (`minimal_cut_sets_up_to`, `LimitedCutSets::order_limited`), and `ProbabilityReport::order_limited` makes the CLI,
+    GUI, probability report and MCP tool print `order_limit_note`. A limit that leaves nothing out changes nothing.
+    Tests: `crates/core/tests/order_limit.rs`, `analysis_probability_reports_an_order_limit_that_left_cut_sets_out`,
+    `probability_tab_shows_the_order_limit_note`.
+
 ### Notes on the C snapshot
 
 * `generate_processing_pointers` (`item.c:190-233`) only links `process_sibling` for gates through the intermediate-event branch

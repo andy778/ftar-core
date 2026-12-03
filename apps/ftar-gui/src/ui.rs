@@ -1590,6 +1590,9 @@ impl App {
                     if let Some(stop) = r.stopped {
                         ui.label(stop.message());
                     }
+                    if let Some(order) = r.order_limited {
+                        ui.label(ftar_core::analysis::order_limit_note(order));
+                    }
                     ui.add_space(6.0);
                     ui.strong("Primary events");
                     for e in &r.events {
