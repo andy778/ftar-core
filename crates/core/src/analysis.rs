@@ -379,6 +379,11 @@ impl TermsStopped {
     }
 }
 
+/// The note a probability result carries when its tree has a XOR gate
+/// ([`ProbabilityReport::xor_as_or`]).
+pub const XOR_AS_OR: &str = "XOR gates were analysed as OR, as in OpenFTA: the value also \
+     counts the cases where more than one input occurs, so it overstates a true exclusive OR.";
+
 /// `C(n, k)`, saturating at `u128::MAX`.
 fn binomial(n: usize, k: usize) -> u128 {
     if k > n {
@@ -429,6 +434,9 @@ pub struct ProbabilityReport {
     /// Set when the [`MAX_COMBINATIONS`] budget stopped the expansion before
     /// the terms that were asked for.
     pub stopped: Option<TermsStopped>,
+    /// True when the tree has a XOR gate, which was analysed as OR (see
+    /// [`XOR_AS_OR`]). The value is OpenFTA's, not that of an exclusive OR.
+    pub xor_as_or: bool,
     pub events: Vec<EventImportance>,
 }
 
@@ -519,6 +527,7 @@ pub fn probability_report(
     Ok(ProbabilityReport {
         exact: terms.len() == n_sets,
         stopped,
+        xor_as_or: tree.nodes().iter().any(|n| n.kind == EventType::Xor),
         cut_sets,
         terms,
         partial_sums,

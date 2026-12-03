@@ -199,6 +199,9 @@ fn print_probability(proj: &Project, o: &AnalysisOptions) -> Result<(), String> 
     if let Some(stop) = r.stopped {
         println!("\n{}", stop.message());
     }
+    if r.xor_as_or {
+        println!("\n{}", ftar_core::analysis::XOR_AS_OR);
+    }
     println!(
         "\nPrimary event analysis:\n {:<15} {:<20} Importance",
         "Event", "Failure contrib."

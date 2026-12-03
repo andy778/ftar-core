@@ -80,7 +80,7 @@ analyses them all with `ftar time`.
 | `label` | Description. |
 | `comment` | Comment, kept as written. |
 | `is_paged` | `True` to draw the gate on its own page in PFTA (`ftar time` lists it like a top gate). |
-| `type` | `AND`, `OR`, `VOTE(k)` (at least k inputs failed) or `NULL` (exactly one input, passed through), or OpenFTA's `XOR`, `INHIBIT` and `PRIORITY_AND`. The OpenFTA types are analysed as OpenFTA does (XOR as OR, the others as AND). ftar also allows no type with any number of inputs, hanging them directly under the intermediate event. |
+| `type` | `AND`, `OR`, `VOTE(k)` (at least k inputs failed) or `NULL` (exactly one input, passed through), or OpenFTA's `XOR`, `INHIBIT` and `PRIORITY_AND`. The OpenFTA types are analysed as OpenFTA does (XOR as OR, the others as AND); a probability result for a tree with a XOR says so. ftar also allows no type with any number of inputs, hanging them directly under the intermediate event. |
 | `inputs` | Comma-separated ids of gates and events. A gate used by several others is copied into each, so it counts once per use. |
 | `gate_id` | ftar: id of the gate symbol itself (OpenFTA gates may have one). |
 | `id` | ftar: the intermediate event's own id, when it differs from the paragraph's. The writer uses it when one id names two different subtrees, as in transfer-in trees that reuse names, or when an event already has the id. |
