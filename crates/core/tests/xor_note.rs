@@ -1,9 +1,13 @@
 #![allow(clippy::unwrap_used)]
 //! XOR gates are analysed as OR, as in OpenFTA. The number stays OpenFTA's, but
-//! the result says so instead of passing an OR's value off as exact (#177).
+//! the result says so instead of passing an OR's value off as exact (#177), in
+//! Monte Carlo results too (#185).
 
 use ftar_core::analysis::{ProbabilityOptions, XOR_AS_OR, probability_report};
-use ftar_core::report::probability_report_text;
+use ftar_core::montecarlo::{MonteCarloOptions, simulate};
+use ftar_core::report::{
+    failure_statistics_from_modes, monte_carlo_report_text, probability_report_text,
+};
 use ftar_core::text::parse_text;
 use ftar_core::{PrimaryEventDb, Tree};
 
@@ -48,5 +52,27 @@ fn trees_without_a_xor_carry_no_note() {
     assert!(!r.xor_as_or);
     let opts = ProbabilityOptions::default();
     let text = probability_report_text("or", "t", &tree.primary_event_ids(), 1, &opts, &r);
+    assert!(!text.contains(XOR_AS_OR), "{text}");
+}
+
+/// Monte Carlo samples the same cut sets, so a XOR is simulated as OR too (#185).
+#[test]
+fn monte_carlo_notes_a_xor_simulated_as_or() {
+    let (tree, db) = gate_of_two("XOR");
+    let opts = MonteCarloOptions {
+        trials: 10_000,
+        ..Default::default()
+    };
+    let r = simulate(&tree, &db, &opts).unwrap();
+    // About 0.75, OpenFTA's number, not the 0.5 of a true exclusive OR.
+    assert!((r.probability - 0.75).abs() < 0.05, "{}", r.probability);
+    assert!(r.xor_as_or);
+    let text = monte_carlo_report_text("xor", "t", 1.0, &r, &failure_statistics_from_modes(&r));
+    assert!(text.contains(XOR_AS_OR), "{text}");
+
+    let (tree, db) = gate_of_two("OR");
+    let r = simulate(&tree, &db, &opts).unwrap();
+    assert!(!r.xor_as_or);
+    let text = monte_carlo_report_text("or", "t", 1.0, &r, &failure_statistics_from_modes(&r));
     assert!(!text.contains(XOR_AS_OR), "{text}");
 }

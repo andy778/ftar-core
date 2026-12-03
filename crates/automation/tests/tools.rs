@@ -1083,7 +1083,11 @@ fn analysis_probability_notes_a_xor_analysed_as_or() {
     let mut s = Session::with_root(&dir).unwrap();
     s.call("tree_open", &json!({ "path": "xor.ftt" })).unwrap();
     let p = s.call("analysis_probability", &json!({})).unwrap();
+    let m = s
+        .call("analysis_montecarlo", &json!({ "trials": 1000 }))
+        .unwrap();
     std::fs::remove_dir_all(&dir).ok();
+    assert_eq!(m["xor_as_or"], p["xor_as_or"]);
     assert_eq!(p["top"], 0.75);
     assert!(
         p["xor_as_or"]
@@ -1097,6 +1101,11 @@ fn analysis_probability_notes_a_xor_analysed_as_or() {
         .unwrap();
     assert_eq!(
         t.call("analysis_probability", &json!({})).unwrap()["xor_as_or"],
+        Value::Null
+    );
+    assert_eq!(
+        t.call("analysis_montecarlo", &json!({ "trials": 1000 }))
+            .unwrap()["xor_as_or"],
         Value::Null
     );
 }

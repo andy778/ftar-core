@@ -19,7 +19,7 @@ use std::collections::HashMap;
 
 use crate::analysis::{CutSet, minimal_cut_sets};
 use crate::error::{Error, Result};
-use crate::model::{PrimaryEventDb, Tree};
+use crate::model::{EventType, PrimaryEventDb, Tree};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Method {
@@ -83,6 +83,9 @@ pub struct MonteCarloReport {
     /// Every distinct failure vector that caused a system failure, with its
     /// count, most frequent first (ties in lexicographic order).
     pub modes: Vec<(CutSet, u64)>,
+    /// True when the tree has a XOR gate, which was simulated as OR (see
+    /// [`crate::analysis::XOR_AS_OR`]).
+    pub xor_as_or: bool,
 }
 
 struct Rng(u64);
@@ -219,5 +222,6 @@ pub fn simulate(
         event_failures: ids.into_iter().zip(event_failures).collect(),
         cut_set_hits: sets.into_iter().zip(hits).collect(),
         modes,
+        xor_as_or: tree.nodes().iter().any(|n| n.kind == EventType::Xor),
     })
 }

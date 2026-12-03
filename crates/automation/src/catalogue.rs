@@ -185,7 +185,7 @@ fn analysis_tools() -> Vec<ToolInfo> {
         ),
         tool(
             "analysis_montecarlo",
-            "Monte Carlo simulation; deterministic for a given seed.",
+            "Monte Carlo simulation; deterministic for a given seed. XOR gates are simulated as OR, as in OpenFTA; `xor_as_or` then carries a note saying so.",
             obj(
                 json!({ "doc": doc, "trials": {"type":"integer","minimum":1}, "seed": {"type":"integer","minimum":0}, "unit_time": unit,
                       "method": {"type":"string","enum":["first_failure","direct"],"description":"first_failure (default, OpenFTA's fast method) or direct."} }),

@@ -1617,6 +1617,9 @@ impl App {
                         ),
                     });
                     ui.monospace(format!("P(any failure)  {:.4E}", r.any_component_failure));
+                    if r.xor_as_or {
+                        ui.label(ftar_core::analysis::XOR_AS_OR);
+                    }
                     ui.add_space(6.0);
                     ui.strong(format!("Failure modes ({})", r.modes.len()));
                     for (cs, n) in r.modes.iter().take(40) {

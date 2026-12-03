@@ -822,6 +822,7 @@ fn mc_json(r: &ftar_core::montecarlo::MonteCarloReport) -> Value {
         "bas_prob": r.bas_prob,
         "probability": r.probability,
         "any_component_failure": r.any_component_failure,
+        "xor_as_or": r.xor_as_or.then_some(ftar_core::analysis::XOR_AS_OR),
         "cut_set_hits": r.cut_set_hits.iter().map(|(c, n)| json!({ "events": cs_json(c), "hits": n })).collect::<Vec<_>>(),
         "modes": r.modes.iter().map(|(c, n)| json!({ "events": cs_json(c), "count": n })).collect::<Vec<_>>(),
         "event_failures": r.event_failures.iter().map(|(e, n)| json!({ "id": e, "failures": n })).collect::<Vec<_>>(),

@@ -532,6 +532,10 @@ pub fn monte_carlo_report_text(
             fmt_e(err)
         ),
     };
+    // ftar only (#185): OpenFTA simulates a XOR as OR without comment.
+    if report.xor_as_or {
+        let _ = write!(out, "{XOR_AS_OR}\n\n");
+    }
 
     if report.system_failures == 0 {
         out.push_str(
