@@ -279,20 +279,11 @@ pub(crate) fn divide(x: f64, y: f64) -> f64 {
     if y == 0.0 { x * f64::INFINITY } else { x / y }
 }
 
-/// Drop sets that contain a smaller one, keep the rest in order of size.
-pub(crate) fn minimise(mut sets: Vec<Term>) -> Vec<Term> {
-    sets.sort_by(|a, b| a.len().cmp(&b.len()).then_with(|| a.cmp(b)));
-    sets.dedup();
-    let mut out: Vec<Term> = Vec::new();
-    for s in sets {
-        if !out
-            .iter()
-            .any(|k| k.iter().all(|e| s.binary_search(e).is_ok()))
-        {
-            out.push(s);
-        }
-    }
-    out
+/// Drop sets that contain a smaller one, keep the rest in order of size: the
+/// cut set analysis's own [`crate::analysis::minimise`], so the two cannot
+/// drift apart (#180).
+pub(crate) fn minimise(sets: Vec<Term>) -> Vec<Term> {
+    crate::analysis::minimise(sets)
 }
 
 #[cfg(test)]
