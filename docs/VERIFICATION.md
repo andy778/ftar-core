@@ -200,7 +200,16 @@ Known differences from PFTA:
     `simulate`; the GUI field is clamped). Tests: `ped_probabilities_out_of_range_are_parse_errors`,
     `unit_time_must_be_finite_and_not_negative`.
 
-23. **Cut set generation without a size limit** (issue #178): an AND of ORs has as many cut sets as the product of the OR
+23. **Inclusion-exclusion on large trees** (issue #175, found by a fault tree of ftar's own code): term `k` of `n` cut sets
+    sums over `C(n, k)` combinations (`ExprProb`, `…c:1094-1117`, the same in the C), so with the default 16 terms ftar ran
+    for hours past about 30 cut sets (32: 17 s, 40: unfinished). ftar now stops before a term that would take the total past
+    `MAX_COMBINATIONS` (10^8, about a second), keeps the partial sums so far (still upper and lower bounds), sets
+    `exact = false` and reports why in `ProbabilityReport::stopped`; the CLI, GUI, MCP tool and probability report print
+    it. Trees within the budget, including every example file, give the same terms as before. Tests:
+    `crates/core/tests/term_budget.rs`, `analysis_probability_reports_where_the_budget_stopped_it`,
+    `probability_tab_shows_the_stop`.
+
+24. **Cut set generation without a size limit** (issue #178): an AND of ORs has as many cut sets as the product of the OR
     sizes, and the C and ftar build them all before minimising. An AND of 7 ORs of 10 events (10^7 cut sets) took ftar
     1.4 GB, and one more OR would have needed about 14 GB. ftar now stops at `MAX_CUT_SETS` (10^6, about 150 MB, 50 times
     the largest benchmark tree) with `Error::TooLarge`, naming the limit and suggesting a lower maximum cut set order;

@@ -371,6 +371,61 @@ pub struct ProbabilityOptions {
 /// trees with up to this many cut sets (cost grows as 2^n).
 pub const DEFAULT_TERMS: usize = 16;
 
+/// Most cut-set combinations [`probability_report`] sums over, over all its
+/// terms. Term `k` of `n` cut sets needs `C(n, k)`; past this budget (about a
+/// second) the report stops adding terms and says so in
+/// [`ProbabilityReport::stopped`]. Without it, 40 cut sets and the default 16
+/// terms would run for hours.
+pub const MAX_COMBINATIONS: u128 = 100_000_000;
+
+/// Why [`probability_report`] used fewer terms than were asked for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TermsStopped {
+    /// The first term left out (1-based).
+    pub term: usize,
+    /// Cut-set combinations that term alone would have summed over
+    /// (saturates at `u128::MAX`).
+    pub combinations: u128,
+}
+
+impl TermsStopped {
+    /// One sentence for a report: where it stopped, why, and what the last
+    /// partial sums still tell.
+    pub fn message(&self) -> String {
+        let used = self.term - 1;
+        let bounds = if used >= 2 {
+            "the last two partial sums bound the top probability"
+        } else {
+            "the partial sum is an upper bound on the top probability"
+        };
+        format!(
+            "Stopped after {used} term{}: term {} would sum over {} cut-set combinations \
+             (limit {MAX_COMBINATIONS}); {bounds}. Monte Carlo gives an estimate.",
+            if used == 1 { "" } else { "s" },
+            self.term,
+            self.combinations,
+        )
+    }
+}
+
+/// `C(n, k)`, saturating at `u128::MAX`.
+fn binomial(n: usize, k: usize) -> u128 {
+    if k > n {
+        return 0;
+    }
+    let k = k.min(n - k);
+    let mut c: u128 = 1;
+    for i in 0..k {
+        // c * (n - i) / (i + 1) stays an integer: c is C(n, i) here.
+        let (n_i, i1) = ((n - i) as u128, (i + 1) as u128);
+        c = match c.checked_mul(n_i) {
+            Some(m) => m / i1,
+            None => return u128::MAX,
+        };
+    }
+    c
+}
+
 impl Default for ProbabilityOptions {
     fn default() -> Self {
         Self {
@@ -400,6 +455,9 @@ pub struct ProbabilityReport {
     pub top: f64,
     /// True when all terms were used, so `top` is exact.
     pub exact: bool,
+    /// Set when the [`MAX_COMBINATIONS`] budget stopped the expansion before
+    /// the terms that were asked for.
+    pub stopped: Option<TermsStopped>,
     pub events: Vec<EventImportance>,
 }
 
@@ -442,7 +500,19 @@ pub fn probability_report(
     let mut partial_sums = Vec::new();
     let mut top = 0.0;
     let mut counts = vec![0u32; ids.len()];
+    let mut spent: u128 = 0;
+    let mut stopped = None;
     for k in 1..=n_terms {
+        let combinations = binomial(n_sets, k);
+        // Term 1 is a plain sum over the cut sets: always affordable.
+        if k > 1 && spent.saturating_add(combinations) > MAX_COMBINATIONS {
+            stopped = Some(TermsStopped {
+                term: k,
+                combinations,
+            });
+            break;
+        }
+        spent = spent.saturating_add(combinations);
         let sum = combos(&indexed, &probs, &mut counts, 0, k, 1.0);
         let term = if k % 2 == 1 { sum } else { -sum };
         top += term;
@@ -474,7 +544,8 @@ pub fn probability_report(
         .collect();
 
     Ok(ProbabilityReport {
-        exact: n_terms == n_sets,
+        exact: terms.len() == n_sets,
+        stopped,
         cut_sets,
         terms,
         partial_sums,
@@ -572,6 +643,17 @@ mod tests {
         b.extend(singletons(0..n)).unwrap();
         b.push(Box::from([0, 1])).unwrap();
         assert_eq!(b.finish().unwrap().len(), MAX_CUT_SETS);
+    }
+
+    #[test]
+    fn binomial_is_exact_and_saturates() {
+        assert_eq!(binomial(5, 0), 1);
+        assert_eq!(binomial(5, 2), 10);
+        assert_eq!(binomial(5, 5), 1);
+        assert_eq!(binomial(3, 4), 0);
+        assert_eq!(binomial(40, 16), 62_852_101_650);
+        assert!(binomial(100_000, 16) > MAX_COMBINATIONS);
+        assert_eq!(binomial(usize::MAX, 3), u128::MAX);
     }
 
     #[test]
