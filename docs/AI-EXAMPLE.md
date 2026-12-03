@@ -63,6 +63,10 @@ With the same made-up probabilities, plus 0.01 for the sensor and 0.002 for the 
 - The main pump on its own is the largest cut set (0.02, 46% importance). Starting the backup on a
   high level, or checking motor current or flow, would remove it.
 
+To see both trees side by side, run `docs/examples/sump-demo.sh` (bash). It steps through the code,
+replays the agent's calls, analyses both trees and opens the code-derived one in the GUI. Pass
+`--batch` for no pauses and no GUI.
+
 The same checks apply as above. Reading the code also adds one: **the code may not be what is
 deployed.** Name the version the tree was built from.
 

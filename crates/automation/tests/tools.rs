@@ -1041,7 +1041,10 @@ fn ai_example_script_rebuilds_the_committed_tree() {
         steps.last().map(|r| r.to_json())
     );
     let built = std::fs::read_to_string(dir.join("sump-from-code.ftt")).unwrap();
-    let committed = std::fs::read_to_string(format!("{examples}/sump-from-code.ftt")).unwrap();
+    // A Windows checkout may turn the committed file's line endings into CRLF.
+    let committed = std::fs::read_to_string(format!("{examples}/sump-from-code.ftt"))
+        .unwrap()
+        .replace("\r\n", "\n");
     std::fs::remove_dir_all(&dir).ok();
     assert_eq!(built, committed);
 }
