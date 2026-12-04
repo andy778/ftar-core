@@ -10,12 +10,19 @@ use ftar_core::text::{
     Ast, GateType, Model, Param, parse_text, parse_text_ast, pfta_obstacles, write_text,
 };
 
+/// The defaults, with a budget of 10^6 combinations instead of 5 * 10^7. The
+/// trees here have at most a few dozen events, so correct code stays far below
+/// it; code that, say, stops minimising cut sets runs out of it within a second
+/// instead of grinding through the full budget for every random tree (#180).
+fn opts() -> QuantOptions {
+    QuantOptions {
+        budget: 1_000_000,
+        ..QuantOptions::default()
+    }
+}
+
 fn report(src: &str) -> QuantReport {
-    analyse(
-        &parse_text_ast(src.as_bytes()).unwrap(),
-        &QuantOptions::default(),
-    )
-    .unwrap()
+    analyse(&parse_text_ast(src.as_bytes()).unwrap(), &opts()).unwrap()
 }
 
 fn gate<'a>(r: &'a QuantReport, id: &str) -> &'a ftar_core::quant::GateResult {
@@ -291,7 +298,7 @@ fn random_trees_match_the_exact_values() {
         let n = 2 + rng.below(6) as usize;
         let src = random_tree(&mut rng, n);
         let ast = parse_text_ast(src.as_bytes()).unwrap();
-        let r = analyse(&ast, &QuantOptions::default()).unwrap();
+        let r = analyse(&ast, &opts()).unwrap();
         let qw = fixed(&ast);
         for g in &r.gates {
             let q = exact_q(&ast, &g.id, &qw, None);
@@ -343,7 +350,7 @@ fn random_trees_have_the_exact_importances() {
         let n = 2 + rng.below(5) as usize;
         let src = random_tree(&mut rng, n);
         let ast = parse_text_ast(src.as_bytes()).unwrap();
-        let r = analyse(&ast, &QuantOptions::default()).unwrap();
+        let r = analyse(&ast, &opts()).unwrap();
         let qw = fixed(&ast);
         let index = |id: &str| ast.events.iter().position(|e| e.id == id).unwrap();
         for g in &r.gates {
@@ -450,7 +457,7 @@ Event: B\n- model_type: Fixed\n- probability: 0.2\n- intensity: 0\n";
         &parse_text_ast(src.as_bytes()).unwrap(),
         &QuantOptions {
             importance: false,
-            ..QuantOptions::default()
+            ..opts()
         },
     )
     .unwrap();
@@ -479,7 +486,7 @@ Event: B\n- model_type: Fixed\n- probability: 0.2\n- intensity: 2\n";
         &parse_text_ast(src.as_bytes()).unwrap(),
         &QuantOptions {
             computational_order: Some(2),
-            ..QuantOptions::default()
+            ..opts()
         },
     )
     .unwrap();
@@ -502,7 +509,7 @@ fn a_huge_expansion_is_refused_not_run() {
         &QuantOptions {
             budget: 10_000,
             importance: false,
-            ..QuantOptions::default()
+            ..opts()
         },
     )
     .unwrap_err();
@@ -532,7 +539,7 @@ Event: A\n- model_type: Fixed\n- probability: uniform(lower=0.1, upper=0.3)\n- i
         &parse_text_ast(src.as_bytes()).unwrap(),
         &QuantOptions {
             seed: Some("xyz".into()),
-            ..QuantOptions::default()
+            ..opts()
         },
     )
     .unwrap();
@@ -552,11 +559,7 @@ Event: A\n- model: M\n\nEvent: B\n- model: M\n";
 fn out_of_range_samples_are_errors() {
     let src = "- times: 1\n- sample_size: 1000\n\nGate: T\n- type: OR\n- inputs: A\n\n\
 Event: A\n- model_type: Fixed\n- probability: normal(mu=0.5, sigma=1)\n- intensity: 0\n";
-    let e = analyse(
-        &parse_text_ast(src.as_bytes()).unwrap(),
-        &QuantOptions::default(),
-    )
-    .unwrap_err();
+    let e = analyse(&parse_text_ast(src.as_bytes()).unwrap(), &opts()).unwrap_err();
     assert!(e.to_string().contains("out of range"), "{e}");
 }
 
@@ -713,7 +716,7 @@ fn documents_are_quantified_with_their_models() {
     let path = dir.join("pumps.ftt");
     std::fs::write(&path, PFTA_FILE).unwrap();
     let doc = Document::load(&path).unwrap();
-    let r = analyse_document(&doc, &QuantOptions::default()).unwrap();
+    let r = analyse_document(&doc, &opts()).unwrap();
     assert_eq!(r.times, [0.0, 1000.0, 2000.0]);
     assert_eq!(r.sample_size, 3);
     let top = gate(&r, "TOP");
@@ -787,13 +790,10 @@ fn carriage_returns_at_the_end_of_values_go() {
 #[test]
 fn events_in_cut_sets_need_a_model() {
     let run = |src: &str| {
-        analyse(
-            &parse_text_ast(src.as_bytes()).unwrap(),
-            &QuantOptions::default(),
-        )
-        .map(|_| ())
-        .unwrap_err()
-        .to_string()
+        analyse(&parse_text_ast(src.as_bytes()).unwrap(), &opts())
+            .map(|_| ())
+            .unwrap_err()
+            .to_string()
     };
     let e =
         run("Gate: T\n- type: OR\n- inputs: A, B\n\nEvent: A\n- probability: 0.1\n\nEvent: B\n");
@@ -804,13 +804,7 @@ fn events_in_cut_sets_need_a_model() {
     assert!(e.contains("`x.fta` is not inlined"), "{e}");
     // An event without a model that no cut set uses is fine.
     let ok = "Gate: T\n- type: OR\n- inputs: A\n\nEvent: A\n- probability: 0.1\n\nEvent: SPARE\n";
-    assert!(
-        analyse(
-            &parse_text_ast(ok.as_bytes()).unwrap(),
-            &QuantOptions::default()
-        )
-        .is_ok()
-    );
+    assert!(analyse(&parse_text_ast(ok.as_bytes()).unwrap(), &opts()).is_ok());
 }
 
 #[test]
