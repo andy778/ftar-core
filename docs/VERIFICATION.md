@@ -262,9 +262,10 @@ trees in SCRAM have no expected values in its tests.
     children like an OR's (`CutSetsByAlgebraicMethod.c:104-105`) and prints the result as the exact value, so a XOR of two
     events at 0.5 reports 0.75, not 0.5. ftar keeps OpenFTA's number and adds `XOR_AS_OR` to the result when the tree has a
     XOR gate (`ProbabilityReport::xor_as_or`); the CLI, GUI, MCP tool (`xor_as_or`) and probability report print it.
+    Monte Carlo samples the same cut sets, so its results carry the note too (`MonteCarloReport::xor_as_or`, issue #185).
     Trees without a XOR, including every example file, give the same report as before. Tests:
     `crates/core/tests/xor_note.rs`, `analysis_probability_notes_a_xor_analysed_as_or`,
-    `probability_tab_notes_a_xor_analysed_as_or`.
+    `probability_tab_notes_a_xor_analysed_as_or`, `monte_carlo_tab_notes_a_xor_simulated_as_or`.
 
 ### Notes on the C snapshot
 
