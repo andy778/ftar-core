@@ -12,6 +12,9 @@ pub enum Error {
     Io(String),
     /// An analysis option out of range (e.g. a negative or non-finite unit time).
     InvalidInput(String),
+    /// The analysis would pass one of the size limits that keep memory and
+    /// time bounded (e.g. [`crate::analysis::MAX_CUT_SETS`]).
+    TooLarge(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -24,6 +27,7 @@ impl fmt::Display for Error {
             Error::Io(m) => write!(f, "i/o error: {m}"),
             Error::MissingEvent(id) => write!(f, "no probability for primary event `{id}`"),
             Error::InvalidInput(m) => write!(f, "invalid input: {m}"),
+            Error::TooLarge(m) => write!(f, "too large: {m}"),
         }
     }
 }

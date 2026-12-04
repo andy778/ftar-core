@@ -209,6 +209,14 @@ Known differences from PFTA:
     `crates/core/tests/term_budget.rs`, `analysis_probability_reports_where_the_budget_stopped_it`,
     `probability_tab_shows_the_stop`.
 
+24. **Cut set generation without a size limit** (issue #178): an AND of ORs has as many cut sets as the product of the OR
+    sizes, and the C and ftar build them all before minimising. An AND of 7 ORs of 10 events (10^7 cut sets) took ftar
+    1.4 GB, and one more OR would have needed about 14 GB. ftar now stops at `MAX_CUT_SETS` (10^6, about 150 MB, 50 times
+    the largest benchmark tree) with `Error::TooLarge`, naming the limit and suggesting a lower maximum cut set order;
+    the MCP tools return the code `too_large`. The intermediate lists are minimised before the limit is applied, so
+    duplicates and supersets do not count. Tests: `crates/core/tests/cut_set_limit.rs`,
+    `too_many_cut_sets_is_a_too_large_error`, `too_many_cut_sets_is_an_error_in_the_gui`.
+
 25. **"Exact value" under an order limit** (issue #176, found by a fault tree of ftar's own code): with an order limit
     that leaves out cut sets, the C and ftar print "Exact value" for the union of the cut sets up to that order, which
     is a lower bound on the tree's top probability (`ProbabilityAnalysis.c:274`). ftar keeps the numbers and the label,
