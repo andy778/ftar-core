@@ -40,6 +40,7 @@ impl From<ftar_core::Error> for ToolError {
     fn from(e: ftar_core::Error) -> Self {
         let code = match e {
             ftar_core::Error::Io(_) => "io",
+            ftar_core::Error::TooLarge(_) => "too_large",
             _ => "analysis",
         };
         // Windows canonical paths carry a `\\?\` prefix that is noise in messages.

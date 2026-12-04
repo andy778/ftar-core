@@ -1137,6 +1137,53 @@ fn ai_example_script_rebuilds_the_committed_tree() {
     assert_eq!(built, committed);
 }
 
+/// An AND of 7 ORs of 10 events (10^7 cut sets) as `andor.ftt` in a fresh directory.
+fn and_of_ors_dir(tag: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("ftar_auto_{tag}_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let gates: Vec<String> = (0..7).map(|i| format!("G{i}")).collect();
+    let mut s = format!("Gate: TOP\n- type: AND\n- inputs: {}\n", gates.join(", "));
+    for g in &gates {
+        let ids: Vec<String> = (0..10).map(|j| format!("{g}_{j}")).collect();
+        s += &format!("\nGate: {g}\n- type: OR\n- inputs: {}\n", ids.join(", "));
+    }
+    for g in &gates {
+        for j in 0..10 {
+            s += &format!(
+                "\nEvent: {g}_{j}\n- model_type: Fixed\n- probability: 0.1\n- intensity: 0\n"
+            );
+        }
+    }
+    std::fs::write(dir.join("andor.ftt"), s).unwrap();
+    dir
+}
+
+/// Too many cut sets is a `too_large` error, not all the memory (#178).
+#[test]
+fn too_many_cut_sets_is_a_too_large_error() {
+    let dir = and_of_ors_dir("cutset_limit");
+    let mut s = Session::with_root(&dir).unwrap();
+    s.call("tree_open", &json!({ "path": "andor.ftt" }))
+        .unwrap();
+    for tool in ["analysis_cutsets", "analysis_probability"] {
+        // Not `unwrap_err`: on failure it would print all 10^7 cut sets.
+        let Err(e) = s.call(tool, &json!({})) else {
+            panic!("{tool}: expected an error, got a result");
+        };
+        assert_eq!(e.code, "too_large", "{tool}: {e:?}");
+        assert!(
+            e.message.contains("lower maximum cut set order"),
+            "{tool}: {e:?}"
+        );
+    }
+    // Order 6 leaves no cut sets (all have order 7), so it answers at once.
+    let ok = s
+        .call("analysis_cutsets", &json!({ "max_order": 6 }))
+        .unwrap();
+    assert_eq!(ok["count"], 0);
+    std::fs::remove_dir_all(&dir).ok();
+}
+
 /// `max_order` that leaves out cut sets is reported in `order_limited` (#176).
 #[test]
 fn analysis_probability_reports_an_order_limit_that_left_cut_sets_out() {
