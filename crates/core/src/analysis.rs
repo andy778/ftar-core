@@ -94,9 +94,13 @@ fn too_many_cut_sets() -> Error {
 /// A list of cut sets that may only grow to about [`MAX_CUT_SETS`]: each time
 /// it passes `next` it is minimised, and still being over the limit then is
 /// an error. It never holds much more than three times the limit.
+///
+/// Once minimised, it keeps those sets in a trie and turns away new sets that
+/// they absorb: such a set can never be minimal (#191).
 struct Bounded {
     sets: Vec<Ids>,
     next: usize,
+    absorbing: SetTrie,
 }
 
 impl Bounded {
@@ -104,10 +108,24 @@ impl Bounded {
         Self {
             sets: Vec::new(),
             next: MAX_CUT_SETS,
+            absorbing: SetTrie::default(),
         }
     }
 
     fn extend(&mut self, more: Vec<Ids>) -> Result<()> {
+        let absorbing = &self.absorbing;
+        self.sets
+            .extend(more.into_iter().filter(|s| !absorbing.has_subset_of(s)));
+        self.check()
+    }
+
+    /// Whether the sets minimised so far absorb `set`, so it need not be kept.
+    fn absorbs(&self, set: &[u32]) -> bool {
+        self.absorbing.has_subset_of(set)
+    }
+
+    /// [`Self::extend`] with sets already checked with [`Self::absorbs`].
+    fn extend_unabsorbed(&mut self, more: Vec<Ids>) -> Result<()> {
         self.sets.extend(more);
         self.check()
     }
@@ -119,6 +137,10 @@ impl Bounded {
                 return Err(too_many_cut_sets());
             }
             self.next = self.sets.len() + MAX_CUT_SETS;
+            self.absorbing = SetTrie::default();
+            for k in &self.sets {
+                self.absorbing.insert(k);
+            }
         }
         Ok(())
     }
@@ -269,16 +291,13 @@ fn eval(n: &Node, limit: usize, cx: &Interner) -> Result<Option<Vec<Ids>>> {
             })
         }
         And | Inhibit | PriorityAnd => {
-            let mut acc: Option<Vec<Ids>> = None;
+            let mut inputs = Vec::new();
             for c in &n.children {
                 if let Some(s) = eval(c, limit, cx)? {
-                    acc = Some(match acc {
-                        None => s,
-                        Some(a) => and(&a, &s, limit, &cx.dropped)?,
-                    });
+                    inputs.push(s);
                 }
             }
-            Ok(acc)
+            and_all(inputs, limit, &cx.dropped)
         }
     }
 }
@@ -309,7 +328,88 @@ fn union_into(x: &[u32], y: &[u32], buf: &mut Vec<u32>) {
     buf.extend_from_slice(&y[j..]);
 }
 
-/// Is sorted `k` a subset of sorted `s`?
+/// Most inputs of an AND gate whose multiplication order is chosen; past it
+/// they are multiplied in the order given.
+const MAX_ORDERED_INPUTS: usize = 8;
+
+/// The cut sets of an AND gate: every product of one set from each input.
+///
+/// The result does not depend on the order the inputs are multiplied in, but
+/// the time does: inputs that share events, such as two ORs over the same
+/// gates, mostly absorb each other's products (see [`and`]), so multiplied
+/// together first they give a short list for the others (#191). So each step
+/// multiplies the pair with the fewest products left after that absorption.
+/// The order limit flag records products dropped on the way, which do depend
+/// on the order, so the order is only chosen when no product can pass the
+/// limit; otherwise the inputs are multiplied in the order given, as OpenFTA
+/// does.
+fn and_all(
+    mut inputs: Vec<Vec<Ids>>,
+    limit: usize,
+    dropped: &Cell<bool>,
+) -> Result<Option<Vec<Ids>>> {
+    let longest_sum = inputs
+        .iter()
+        .map(|l| l.iter().map(|s| s.len()).max().unwrap_or(0))
+        .fold(0usize, usize::saturating_add);
+    if inputs.len() <= 2 || inputs.len() > MAX_ORDERED_INPUTS || longest_sum > limit {
+        let mut inputs = inputs.into_iter();
+        let Some(mut acc) = inputs.next() else {
+            return Ok(None);
+        };
+        for s in inputs {
+            acc = and(&acc, &s, limit, dropped)?;
+        }
+        return Ok(Some(acc));
+    }
+    while inputs.len() > 1 {
+        let mut best = (usize::MAX, 0, 1);
+        for i in 0..inputs.len() {
+            for j in i + 1..inputs.len() {
+                let free = |a: &[Ids], b: &[Ids]| covered(a, b).iter().filter(|&&c| !c).count();
+                let products =
+                    free(&inputs[i], &inputs[j]).saturating_mul(free(&inputs[j], &inputs[i]));
+                if products < best.0 {
+                    best = (products, i, j);
+                }
+            }
+        }
+        let (_, i, j) = best;
+        let b = inputs.swap_remove(j);
+        let a = inputs.swap_remove(i);
+        inputs.push(and(&a, &b, limit, dropped)?);
+    }
+    Ok(inputs.pop())
+}
+
+/// Size of the union of two sorted id slices.
+fn union_len(x: &[u32], y: &[u32]) -> usize {
+    let (mut i, mut j, mut common) = (0, 0, 0);
+    while i < x.len() && j < y.len() {
+        match x[i].cmp(&y[j]) {
+            std::cmp::Ordering::Less => i += 1,
+            std::cmp::Ordering::Greater => j += 1,
+            std::cmp::Ordering::Equal => {
+                common += 1;
+                i += 1;
+                j += 1;
+            }
+        }
+    }
+    x.len() + y.len() - common
+}
+
+/// For each set of `sets`, whether it contains some set of `of`.
+fn covered(sets: &[Ids], of: &[Ids]) -> Vec<bool> {
+    let mut trie = SetTrie::default();
+    for k in of {
+        trie.insert(k);
+    }
+    sets.iter().map(|s| trie.has_subset_of(s)).collect()
+}
+
+/// Is sorted `k` a subset of sorted `s`? (The analysis asks a [`SetTrie`].)
+#[cfg(test)]
 fn is_subset(k: &[u32], s: &[u32]) -> bool {
     let mut j = 0;
     for &e in k {
@@ -331,20 +431,59 @@ fn is_subset(k: &[u32], s: &[u32]) -> bool {
 /// the shorter list, so the rows run over `b`: the bound is checked once per
 /// row, and a row (at most `a.len()` sets, itself bounded) is the most held
 /// beyond it.
+///
+/// A set of one side that contains a set of the other is a product itself,
+/// and absorbs every other product it is in, so it is kept alone and its row
+/// or column is not formed: inputs that share events, such as two ORs over
+/// the same gates, mostly skip their products (#191).
 fn and(a: &[Ids], b: &[Ids], limit: usize, dropped: &Cell<bool>) -> Result<Vec<Ids>> {
+    let a_cov = covered(a, b);
+    let b_cov = covered(b, a);
     let mut out = Bounded::new();
+    // A set that contains a set of the other side is itself a product (with
+    // that set), and absorbs every other product it is part of: it stands for
+    // its whole row or column.
+    let keep = |sets: &[Ids], cov: &[bool]| -> Vec<Ids> {
+        sets.iter()
+            .zip(cov)
+            .filter(|&(_, &c)| c)
+            .map(|(s, _)| s.clone())
+            .collect()
+    };
+    out.extend(keep(a, &a_cov))?;
+    out.extend(keep(b, &b_cov))?;
+    // The order limit flag still says whether any product, absorbed or not,
+    // was too long, as when every product was formed.
+    let longest = |sets: &[Ids]| sets.iter().map(|s| s.len()).max().unwrap_or(0);
+    if !dropped.get() && longest(a).saturating_add(longest(b)) > limit {
+        let too_long = a.iter().zip(&a_cov).any(|(x, &xc)| {
+            b.iter()
+                .zip(&b_cov)
+                .any(|(y, &yc)| (xc || yc) && union_len(x, y) > limit)
+        });
+        if too_long {
+            dropped.set(true);
+        }
+    }
+    let a: Vec<&Ids> = a
+        .iter()
+        .zip(&a_cov)
+        .filter(|&(_, &c)| !c)
+        .map(|(s, _)| s)
+        .collect();
+    let b = b.iter().zip(&b_cov).filter(|&(_, &c)| !c).map(|(s, _)| s);
     let mut buf = Vec::new();
     for y in b {
         let mut row: Vec<Ids> = Vec::with_capacity(a.len());
-        for x in a {
+        for x in &a {
             union_into(x, y, &mut buf);
-            if buf.len() <= limit {
-                row.push(buf.as_slice().into());
-            } else {
+            if buf.len() > limit {
                 dropped.set(true);
+            } else if !out.absorbs(&buf) {
+                row.push(buf.as_slice().into());
             }
         }
-        out.extend(row)?;
+        out.extend_unabsorbed(row)?;
     }
     out.finish()
 }
@@ -353,10 +492,10 @@ fn and(a: &[Ids], b: &[Ids], limit: usize, dropped: &Cell<bool>) -> Result<Vec<I
 /// hold sorted event ids. Used for cut sets and by the time analysis.
 ///
 /// Sorted by length and duplicate-free, a kept set can only absorb strictly
-/// longer sets, and only one that contains its first event. So the kept
-/// shorter sets are indexed by their first event, and each set is compared
-/// only with those under its own events, not with every shorter set: cut sets
-/// from unrelated branches cost nothing (#180).
+/// longer sets. So each set is looked up in a [`SetTrie`] of the sets kept
+/// before it, which follows only its own events: cut sets from unrelated
+/// branches cost nothing (#180), and neither do the many kept sets that share
+/// a first event with it but not the rest (#191).
 pub(crate) fn minimise<S: AsRef<[u32]> + Ord>(mut sets: Vec<S>) -> Vec<S> {
     sets.sort_by(|a, b| {
         a.as_ref()
@@ -370,34 +509,86 @@ pub(crate) fn minimise<S: AsRef<[u32]> + Ord>(mut sets: Vec<S>) -> Vec<S> {
         sets.truncate(1);
         return sets;
     }
+    // Sorted by length and duplicate-free, a set can only be absorbed by a
+    // shorter one, which is already in the trie when it is checked.
     let mut out: Vec<S> = Vec::with_capacity(sets.len());
-    // First event -> positions in `out` of the kept sets shorter than the
-    // current length; `out[..indexed]` are in it.
-    let mut by_first: HashMap<u32, Vec<usize>> = HashMap::new();
-    let mut indexed = 0;
-    let mut cur_len = 0;
+    let mut kept = SetTrie::default();
     for s in sets {
-        let s_ids = s.as_ref();
-        if s_ids.len() != cur_len {
-            cur_len = s_ids.len();
-            for (i, k) in out.iter().enumerate().skip(indexed) {
-                if let Some(&first) = k.as_ref().first() {
-                    by_first.entry(first).or_default().push(i);
-                }
-            }
-            indexed = out.len();
-        }
-        let absorbed = s_ids.iter().any(|e| {
-            by_first.get(e).is_some_and(|kept| {
-                kept.iter()
-                    .any(|&i| out.get(i).is_some_and(|k| is_subset(k.as_ref(), s_ids)))
-            })
-        });
-        if !absorbed {
+        if !kept.has_subset_of(s.as_ref()) {
+            kept.insert(s.as_ref());
             out.push(s);
         }
     }
     out
+}
+
+/// Sets of sorted ids in a prefix tree, which finds whether one of them is a
+/// subset of a given set by following only the edges labelled with that
+/// set's events (#191): no set is compared with the query one by one.
+#[derive(Default)]
+struct SetTrie {
+    /// Node 0 is the root (the empty prefix), created on first insert.
+    nodes: Vec<TrieNode>,
+}
+
+#[derive(Default)]
+struct TrieNode {
+    /// (event, child node), sorted by event.
+    children: Vec<(u32, u32)>,
+    /// A set ends here.
+    end: bool,
+}
+
+impl SetTrie {
+    fn insert(&mut self, set: &[u32]) {
+        if self.nodes.is_empty() {
+            self.nodes.push(TrieNode::default());
+        }
+        let mut n = 0;
+        for &e in set {
+            let children = &self.nodes[n].children;
+            n = match children.binary_search_by_key(&e, |&(l, _)| l) {
+                Ok(i) => children[i].1 as usize,
+                Err(i) => {
+                    let child = self.nodes.len();
+                    self.nodes[n].children.insert(i, (e, child as u32));
+                    self.nodes.push(TrieNode::default());
+                    child
+                }
+            };
+        }
+        self.nodes[n].end = true;
+    }
+
+    /// Is some set in the trie a subset of sorted `set`?
+    fn has_subset_of(&self, set: &[u32]) -> bool {
+        !self.nodes.is_empty() && self.walk(0, set)
+    }
+
+    fn walk(&self, n: usize, set: &[u32]) -> bool {
+        let node = &self.nodes[n];
+        if node.end {
+            return true;
+        }
+        // An edge can be followed only if its event is in `set`. Children are
+        // looked up by binary search: a node may have very many.
+        let mut children = node.children.as_slice();
+        for (i, &e) in set.iter().enumerate() {
+            match children.binary_search_by_key(&e, |&(l, _)| l) {
+                Ok(c) => {
+                    if self.walk(children[c].1 as usize, &set[i + 1..]) {
+                        return true;
+                    }
+                    children = &children[c + 1..];
+                }
+                Err(c) => children = &children[c..],
+            }
+            if children.is_empty() {
+                break;
+            }
+        }
+        false
+    }
 }
 
 // ---------------------------------------------------------------- probability
@@ -817,6 +1008,112 @@ mod tests {
             vec![Vec::<u32>::new()]
         );
         assert_eq!(minimise(Vec::<Vec<u32>>::new()), Vec::<Vec<u32>>::new());
+    }
+
+    fn random_sets(next: &mut impl FnMut(u64) -> u32, events: u64, count: u32) -> Vec<Ids> {
+        (0..count)
+            .map(|_| {
+                let len = next(5);
+                let mut s: Vec<u32> = (0..len).map(|_| next(events)).collect();
+                s.sort_unstable();
+                s.dedup();
+                s.into()
+            })
+            .collect()
+    }
+
+    /// Every product of one set from each input, minimised, and whether one
+    /// was longer than `limit`: what an AND gate is defined to give.
+    fn and_naive(inputs: &[Vec<Ids>], limit: usize) -> (Vec<Vec<u32>>, bool) {
+        let mut products: Vec<Vec<u32>> = vec![vec![]];
+        for input in inputs {
+            let mut next = Vec::new();
+            for p in &products {
+                for s in input {
+                    let mut u = Vec::new();
+                    union_into(p, s, &mut u);
+                    next.push(u);
+                }
+            }
+            products = next;
+        }
+        let too_long = products.iter().any(|p| p.len() > limit);
+        products.retain(|p| p.len() <= limit);
+        (minimise_naive(&products), too_long)
+    }
+
+    #[test]
+    fn and_agrees_with_every_product() {
+        // `and` skips the products that a set absorbing its whole row or
+        // column makes redundant, and `and_all` picks the order: neither may
+        // change the cut sets or the order limit flag.
+        let mut x: u64 = 0x2545_F491_4F6C_DD1D;
+        let mut next = |n: u64| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            u32::try_from(x % n).unwrap()
+        };
+        for round in 0..400 {
+            let events = 2 + u64::from(next(10));
+            let n_inputs = 2 + next(3);
+            let inputs: Vec<Vec<Ids>> = (0..n_inputs)
+                .map(|_| {
+                    let count = next(8);
+                    random_sets(&mut next, events, count)
+                })
+                .collect();
+            let limit = match next(3) {
+                0 => usize::MAX,
+                _ => 1 + next(6) as usize,
+            };
+            // As the analysis would: each input within the limit.
+            let inputs: Vec<Vec<Ids>> = inputs
+                .into_iter()
+                .map(|l| l.into_iter().filter(|s| s.len() <= limit).collect())
+                .collect();
+            let (want, want_dropped) = if limit == usize::MAX || n_inputs == 2 {
+                and_naive(&inputs, limit)
+            } else {
+                // Multiplied in the order given, an intermediate product
+                // may be dropped: the flag follows that order.
+                let dropped = Cell::new(false);
+                let mut acc = inputs[0].clone();
+                for s in &inputs[1..] {
+                    let (sets, d) = and_naive(&[acc, s.clone()], limit);
+                    dropped.set(dropped.get() || d);
+                    acc = sets.into_iter().map(Ids::from).collect();
+                }
+                (acc.iter().map(|s| s.to_vec()).collect(), dropped.get())
+            };
+            let dropped = Cell::new(false);
+            let got: Vec<Vec<u32>> = and_all(inputs.clone(), limit, &dropped)
+                .unwrap()
+                .unwrap()
+                .iter()
+                .map(|s| s.to_vec())
+                .collect();
+            assert_eq!(got, want, "round {round}, limit {limit}: {inputs:?}");
+            assert_eq!(
+                dropped.get(),
+                want_dropped,
+                "round {round}, limit {limit}: {inputs:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn set_trie_finds_subsets() {
+        let mut t = SetTrie::default();
+        assert!(!t.has_subset_of(&[1, 2]));
+        t.insert(&[2, 5]);
+        t.insert(&[1, 3, 4]);
+        assert!(t.has_subset_of(&[1, 2, 5]));
+        assert!(t.has_subset_of(&[1, 3, 4]));
+        assert!(!t.has_subset_of(&[1, 3, 5]));
+        assert!(!t.has_subset_of(&[2]));
+        t.insert(&[]);
+        assert!(t.has_subset_of(&[]));
     }
 
     #[test]

@@ -94,7 +94,7 @@ algorithms). Its benchmark trees are in the Open-PSA Model Exchange Format; the 
 | Chinese (Aralia) | 392 cut sets by order, rare event, cut sets per event, importance | equal (below) |
 | Baobab 2 (Aralia) | 4805 cut sets by order | equal |
 | Baobab 1 (Aralia) | order limits 4 and 8: 72 and 25892 cut sets, events, by order | equal |
-| Baobab 1, all orders | 46188 cut sets by order, rare event | equal, but ftar needs about 4.5 minutes in a release build (SCRAM: seconds), so the test is `#[ignore]` |
+| Baobab 1, all orders | 46188 cut sets by order, rare event | equal; under a second in a release build (4.5 minutes before #191) |
 
 Importance on the Chinese tree, under the rare-event approximation:
 

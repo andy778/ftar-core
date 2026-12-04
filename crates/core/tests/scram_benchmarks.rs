@@ -491,11 +491,9 @@ fn baobab1_up_to_order_8() {
     assert_eq!(distribution(&cs), [0, 1, 1, 70, 400, 2212, 14748, 8460]);
 }
 
-/// All 46188 cut sets take ftar about 4.5 minutes in a release build (SCRAM
-/// needs seconds), so this one only runs when asked:
-/// `cargo test --release -p ftar-core --test scram_benchmarks -- --ignored`.
+/// All 46188 cut sets: under a second in a release build, about 4 s in a
+/// debug one. It took 4.5 minutes before #191.
 #[test]
-#[ignore = "about 4.5 minutes in a release build"]
 fn baobab1_all_cut_sets() {
     let doc = baobab1_doc();
     let cs = analysis::minimal_cut_sets(&doc.tree).unwrap();
