@@ -4,6 +4,11 @@ ftar is a Rust port of OpenFTA, Copyright (C) 2005 FSC Limited, distributed unde
 the GNU General Public License version 2 or later. The example trees in
 crates/core/tests/data are OpenFTA's own example files.
 
+The benchmark fault trees in crates/core/tests/data/scram are from SCRAM
+(https://github.com/rakhimov/scram), distributed under the GNU General Public
+License version 3 or later. They are test data and are not part of the ftar
+programs; see the README in that folder.
+
 ftar is free software; you can redistribute it and/or modify it under the terms of
 the GNU General Public License as published by the Free Software Foundation; either
 version 2 of the License, or (at your option) any later version. See LICENSE.
