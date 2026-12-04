@@ -1596,6 +1596,9 @@ impl App {
                     if r.xor_as_or {
                         ui.label(ftar_core::analysis::XOR_AS_OR);
                     }
+                    if r.priority_and_as_and {
+                        ui.label(ftar_core::analysis::PRIORITY_AND_AS_AND);
+                    }
                     ui.add_space(6.0);
                     ui.strong("Primary events");
                     for e in &r.events {
@@ -1622,6 +1625,9 @@ impl App {
                     ui.monospace(format!("P(any failure)  {:.4E}", r.any_component_failure));
                     if r.xor_as_or {
                         ui.label(ftar_core::analysis::XOR_AS_OR);
+                    }
+                    if r.priority_and_as_and {
+                        ui.label(ftar_core::analysis::PRIORITY_AND_AS_AND);
                     }
                     ui.add_space(6.0);
                     ui.strong(format!("Failure modes ({})", r.modes.len()));

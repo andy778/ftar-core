@@ -86,6 +86,9 @@ pub struct MonteCarloReport {
     /// True when the tree has a XOR gate, which was simulated as OR (see
     /// [`crate::analysis::XOR_AS_OR`]).
     pub xor_as_or: bool,
+    /// True when the tree has a PRIORITY-AND gate, which was simulated as AND
+    /// (see [`crate::analysis::PRIORITY_AND_AS_AND`]).
+    pub priority_and_as_and: bool,
 }
 
 struct Rng(u64);
@@ -108,6 +111,24 @@ impl Rng {
         self.0 = x;
         (x.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 11) as f64 / (1u64 << 53) as f64
     }
+}
+
+/// OpenFTA's `calc_bas_parms`: P(event i is the first failure | any failure)
+/// for each event, and P(at least one failure).
+fn first_failure_weights(probs: &[f64]) -> (Vec<f64>, f64) {
+    let mut p0 = 1.0f64;
+    let mut rel: Vec<f64> = Vec::with_capacity(probs.len());
+    for p in probs {
+        rel.push(p0 * p);
+        p0 *= 1.0 - p;
+    }
+    let any = 1.0 - p0;
+    if any > 0.0 {
+        for r in &mut rel {
+            *r /= any;
+        }
+    }
+    (rel, any)
 }
 
 pub fn simulate(
@@ -134,19 +155,7 @@ pub fn simulate(
         })
         .collect();
 
-    // calc_bas_parms: P(at least one failure) and P(event i is the first failure | any failure)
-    let mut p0 = 1.0f64;
-    let mut rel: Vec<f64> = Vec::with_capacity(probs.len());
-    for p in &probs {
-        rel.push(p0 * p);
-        p0 *= 1.0 - p;
-    }
-    let any = 1.0 - p0;
-    if any > 0.0 {
-        for r in &mut rel {
-            *r /= any;
-        }
-    }
+    let (rel, any) = first_failure_weights(&probs);
     let first_failure = opts.method == Method::FirstFailure;
     let bas_prob = if first_failure { any } else { 1.0 };
 
@@ -222,6 +231,7 @@ pub fn simulate(
         event_failures: ids.into_iter().zip(event_failures).collect(),
         cut_set_hits: sets.into_iter().zip(hits).collect(),
         modes,
-        xor_as_or: tree.nodes().iter().any(|n| n.kind == EventType::Xor),
+        xor_as_or: tree.has(EventType::Xor),
+        priority_and_as_and: tree.has(EventType::PriorityAnd),
     })
 }

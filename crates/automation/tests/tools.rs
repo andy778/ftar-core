@@ -1110,6 +1110,53 @@ fn analysis_probability_notes_a_xor_analysed_as_or() {
     );
 }
 
+/// A PRIORITY-AND is analysed as AND, as in OpenFTA; both results say so (#186).
+#[test]
+fn analysis_results_note_a_priority_and_analysed_as_and() {
+    let dir = std::env::temp_dir().join(format!("ftar_auto_pand_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let ev = |id: &str| {
+        format!("\nEvent: {id}\n- model_type: Fixed\n- probability: 0.5\n- intensity: 0\n")
+    };
+    std::fs::write(
+        dir.join("pand.ftt"),
+        format!(
+            "Gate: TOP\n- type: PRIORITY_AND\n- inputs: A, B\n{}{}",
+            ev("A"),
+            ev("B")
+        ),
+    )
+    .unwrap();
+    let mut s = Session::with_root(&dir).unwrap();
+    s.call("tree_open", &json!({ "path": "pand.ftt" })).unwrap();
+    let p = s.call("analysis_probability", &json!({})).unwrap();
+    let m = s
+        .call("analysis_montecarlo", &json!({ "trials": 1000 }))
+        .unwrap();
+    std::fs::remove_dir_all(&dir).ok();
+    assert_eq!(p["top"], 0.25);
+    assert!(
+        p["priority_and_as_and"]
+            .as_str()
+            .unwrap()
+            .starts_with("PRIORITY-AND gates were analysed as AND")
+    );
+    assert_eq!(m["priority_and_as_and"], p["priority_and_as_and"]);
+
+    let mut t = session();
+    t.call("tree_open", &json!({ "path": "theatre.fta" }))
+        .unwrap();
+    assert_eq!(
+        t.call("analysis_probability", &json!({})).unwrap()["priority_and_as_and"],
+        Value::Null
+    );
+    assert_eq!(
+        t.call("analysis_montecarlo", &json!({ "trials": 1000 }))
+            .unwrap()["priority_and_as_and"],
+        Value::Null
+    );
+}
+
 /// docs/examples/sump-from-code.json holds the tool calls an agent made to build the tree in
 /// docs/AI-EXAMPLE.md. Replaying them must still write the committed `.ftt`.
 #[test]

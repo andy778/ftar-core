@@ -82,7 +82,7 @@ Known differences from PFTA:
 | Item | C | Rust |
 |---|---|---|
 | XOR analysed as OR (ftar says so in the result, item 26) | `CutSetsByAlgebraicMethod.c:104-105` | `analysis.rs` `Or \| Xor` |
-| INHIBIT and PRIORITY_AND are plain AND | `…Algebraic…c:154-156` | `And \| Inhibit \| PriorityAnd` |
+| INHIBIT and PRIORITY_AND are plain AND (ftar notes PRIORITY_AND, item 27) | `…Algebraic…c:154-156` | `And \| Inhibit \| PriorityAnd` |
 | Analysed condition first in OR/XOR is ANDed with the OR of the rest; not-analysed first child ignored | `…c:113-125, 144-150` | `analysis.rs` Or branch |
 | In AND, a not-analysed first child is skipped; NULL children skipped | `…c:162-181` | `None` results skipped |
 | Transfer-out contributes nothing, transfer-in is the transferred tree | `…c:185-192`, `item.c:214-216` | `strip_transfer_out`, `inline_transfers` |
@@ -234,6 +234,13 @@ Known differences from PFTA:
     Trees without a XOR, including every example file, give the same report as before. Tests:
     `crates/core/tests/xor_note.rs`, `analysis_probability_notes_a_xor_analysed_as_or`,
     `probability_tab_notes_a_xor_analysed_as_or`, `monte_carlo_tab_notes_a_xor_simulated_as_or`.
+27. **PRIORITY-AND analysed as AND without a word** (issue #186): OpenFTA treats a priority AND as a plain AND
+    (`CutSetsByAlgebraicMethod.c:154-156`, like INHIBIT), so it counts the inputs failing in any order and overstates a gate that
+    needs them in sequence. ftar keeps OpenFTA's number and adds `PRIORITY_AND_AS_AND` to probability and Monte Carlo
+    results when the tree has a PRIORITY-AND gate (`priority_and_as_and` on both reports); the CLI, GUI, MCP tools and
+    reports print it. Trees without one, including every example file, give the same output as before. Tests:
+    `crates/core/tests/priority_and_note.rs`, `analysis_results_note_a_priority_and_analysed_as_and`,
+    `apps/ftar-gui/tests/priority_and_note.rs`.
 
 ### Notes on the C snapshot
 

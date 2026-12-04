@@ -1,0 +1,49 @@
+//! The probability and Monte Carlo tabs say when a PRIORITY-AND gate was
+//! analysed as AND (#186).
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use eframe::egui::vec2;
+use egui_kittest::{Harness, kittest::Queryable};
+use ftar_gui::{App, Tab};
+
+fn shows_the_note(tab: Tab, tag: &str) {
+    // a temporary folder: running an analysis writes its report next to the tree
+    let dir = std::env::temp_dir().join(format!("ftar_gui_pand_{tag}_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let ev = |id: &str| {
+        format!("\nEvent: {id}\n- model_type: Fixed\n- probability: 0.5\n- intensity: 0\n")
+    };
+    std::fs::write(
+        dir.join("pand.ftt"),
+        format!(
+            "Gate: TOP\n- type: PRIORITY_AND\n- inputs: A, B\n{}{}",
+            ev("A"),
+            ev("B")
+        ),
+    )
+    .unwrap();
+
+    let mut app = App::default();
+    app.open(dir.join("pand.ftt"));
+    app.tab = tab;
+    app.trials = 1000;
+    app.run_analysis();
+    assert!(app.error.is_none(), "{:?}", app.error);
+
+    let mut h = Harness::builder()
+        .with_size(vec2(1280.0, 800.0))
+        .build_eframe(move |_| app);
+    h.run();
+    h.get_by_label_contains("PRIORITY-AND gates were analysed as AND");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn probability_tab_notes_a_priority_and() {
+    shows_the_note(Tab::Probability, "prob");
+}
+
+#[test]
+fn monte_carlo_tab_notes_a_priority_and() {
+    shows_the_note(Tab::MonteCarlo, "mc");
+}

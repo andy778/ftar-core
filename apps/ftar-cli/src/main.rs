@@ -205,6 +205,9 @@ fn print_probability(proj: &Project, o: &AnalysisOptions) -> Result<(), String> 
     if r.xor_as_or {
         println!("\n{}", ftar_core::analysis::XOR_AS_OR);
     }
+    if r.priority_and_as_and {
+        println!("\n{}", ftar_core::analysis::PRIORITY_AND_AS_AND);
+    }
     println!(
         "\nPrimary event analysis:\n {:<15} {:<20} Importance",
         "Event", "Failure contrib."
