@@ -1063,6 +1063,44 @@ fn analysis_probability_reports_where_the_budget_stopped_it() {
     );
 }
 
+/// A XOR is analysed as OR, as in OpenFTA; the result says so (#177).
+#[test]
+fn analysis_probability_notes_a_xor_analysed_as_or() {
+    let dir = std::env::temp_dir().join(format!("ftar_auto_xor_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let ev = |id: &str| {
+        format!("\nEvent: {id}\n- model_type: Fixed\n- probability: 0.5\n- intensity: 0\n")
+    };
+    std::fs::write(
+        dir.join("xor.ftt"),
+        format!(
+            "Gate: TOP\n- type: XOR\n- inputs: A, B\n{}{}",
+            ev("A"),
+            ev("B")
+        ),
+    )
+    .unwrap();
+    let mut s = Session::with_root(&dir).unwrap();
+    s.call("tree_open", &json!({ "path": "xor.ftt" })).unwrap();
+    let p = s.call("analysis_probability", &json!({})).unwrap();
+    std::fs::remove_dir_all(&dir).ok();
+    assert_eq!(p["top"], 0.75);
+    assert!(
+        p["xor_as_or"]
+            .as_str()
+            .unwrap()
+            .starts_with("XOR gates were analysed as OR")
+    );
+
+    let mut t = session();
+    t.call("tree_open", &json!({ "path": "theatre.fta" }))
+        .unwrap();
+    assert_eq!(
+        t.call("analysis_probability", &json!({})).unwrap()["xor_as_or"],
+        Value::Null
+    );
+}
+
 /// docs/examples/sump-from-code.json holds the tool calls an agent made to build the tree in
 /// docs/AI-EXAMPLE.md. Replaying them must still write the committed `.ftt`.
 #[test]
@@ -1135,4 +1173,28 @@ fn too_many_cut_sets_is_a_too_large_error() {
         .unwrap();
     assert_eq!(ok["count"], 0);
     std::fs::remove_dir_all(&dir).ok();
+}
+
+/// `max_order` that leaves out cut sets is reported in `order_limited` (#176).
+#[test]
+fn analysis_probability_reports_an_order_limit_that_left_cut_sets_out() {
+    let examples = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/examples");
+    let mut s = Session::with_root(examples).unwrap();
+    s.call("tree_open", &json!({ "path": "sump-from-code.ftt" }))
+        .unwrap();
+    let p = s
+        .call("analysis_probability", &json!({ "max_order": 1 }))
+        .unwrap();
+    assert_eq!(p["exact"], true);
+    assert_eq!(p["order_limited"]["max_order"], 1);
+    assert!(
+        p["order_limited"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("lower bound")
+    );
+    let full = s
+        .call("analysis_probability", &json!({ "max_order": 2 }))
+        .unwrap();
+    assert_eq!(full["order_limited"], Value::Null);
 }
