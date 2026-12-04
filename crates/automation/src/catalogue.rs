@@ -177,7 +177,7 @@ fn analysis_tools() -> Vec<ToolInfo> {
         ),
         tool(
             "analysis_probability",
-            "Cut-set probabilities, top-event probability (inclusion-exclusion with bounds) and event importance. On large trees it stops adding terms after about a second of work; `stopped` then says why, and `top` is the last bound, not exact. When `max_order` left out cut sets, `order_limited` says so and `top` is a lower bound for the tree. XOR gates are analysed as OR, as in OpenFTA; `xor_as_or` then carries a note saying so.",
+            "Cut-set probabilities, top-event probability (inclusion-exclusion with bounds) and event importance. On large trees it stops adding terms after about a second of work; `stopped` then says why, and `top` is the last bound, not exact. When `max_order` left out cut sets, `order_limited` says so and `top` is a lower bound for the tree. XOR gates are analysed as OR, as in OpenFTA; `xor_as_or` then carries a note saying so. PRIORITY-AND gates are analysed as AND; `priority_and_as_and` then says so.",
             obj(
                 json!({ "doc": doc, "max_order": order, "terms": {"type":"integer","minimum":1}, "unit_time": unit }),
                 &[],
@@ -185,7 +185,7 @@ fn analysis_tools() -> Vec<ToolInfo> {
         ),
         tool(
             "analysis_montecarlo",
-            "Monte Carlo simulation; deterministic for a given seed. XOR gates are simulated as OR, as in OpenFTA; `xor_as_or` then carries a note saying so.",
+            "Monte Carlo simulation; deterministic for a given seed. XOR gates are simulated as OR, as in OpenFTA; `xor_as_or` then carries a note saying so. PRIORITY-AND gates are analysed as AND; `priority_and_as_and` then says so.",
             obj(
                 json!({ "doc": doc, "trials": {"type":"integer","minimum":1}, "seed": {"type":"integer","minimum":0}, "unit_time": unit,
                       "method": {"type":"string","enum":["first_failure","direct"],"description":"first_failure (default, OpenFTA's fast method) or direct."} }),
