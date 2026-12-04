@@ -235,3 +235,24 @@ pub fn simulate(
         priority_and_as_and: tree.has(EventType::PriorityAnd),
     })
 }
+
+#[cfg(test)]
+#[allow(clippy::float_cmp)]
+mod tests {
+    use super::first_failure_weights;
+
+    #[test]
+    fn first_failure_weights_sum_to_one_given_any_failure() {
+        let (rel, any) = first_failure_weights(&[0.5, 0.5]);
+        assert_eq!(any, 0.75);
+        // P(first is A | any) = 0.5 / 0.75, P(first is B | any) = 0.25 / 0.75.
+        assert_eq!(rel, vec![0.5 / 0.75, 0.25 / 0.75]);
+    }
+
+    #[test]
+    fn first_failure_weights_stay_zero_when_nothing_can_fail() {
+        let (rel, any) = first_failure_weights(&[0.0, 0.0]);
+        assert_eq!(any, 0.0);
+        assert_eq!(rel, vec![0.0, 0.0]);
+    }
+}
