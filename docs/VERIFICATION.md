@@ -1,8 +1,8 @@
 # Verification of the Rust analysis against OpenFTA
 
 Reference: OpenFTA `dev` branch, `src/lib/Analysis/*.c`, `src/lib/Appn/{treeUtil,item,event_list}.c`.
-The comparison is by reading the C, an independent brute-force oracle (`tests/verify.rs`), and reports from
-a native build of OpenFTA's C core.
+The comparison is by reading the C, an independent brute-force oracle (`tests/verify.rs`), reports from
+a native build of OpenFTA's C core, and SCRAM's benchmark trees (`tests/scram_benchmarks.rs`).
 
 ## Native OpenFTA reports (`tests/openfta_reports.rs`)
 
@@ -76,6 +76,38 @@ Known differences from PFTA:
 - **Large trees.** A gate whose expansion needs more than 50 million combinations stops with an
   error asking for `computational_order`. PFTA keeps computing.
 - **Not written yet.** PFTA's SVG drawings per time (ftar draws the tree with `ftar draw`).
+
+## SCRAM's benchmark trees (`tests/scram_benchmarks.rs`)
+
+[SCRAM](https://github.com/rakhimov/scram) is an independent fault tree tool (BDD, ZBDD and MOCUS
+algorithms). Its benchmark trees are in the Open-PSA Model Exchange Format; the test converts them to
+`.ftt` (AND, OR, at-least-k as `VOTE(k)`, house events as `True`/`False`, component names as
+`t.NAME`) and compares ftar with the values SCRAM's own tests expect, to SCRAM's printed precision.
+"Exact" is SCRAM's BDD result; "rare event" is the sum of the cut set probabilities, capped at 1.
+
+| Tree | Compared | Result |
+|---|---|---|
+| Theatre, Lift, ne574, Two Train | every minimal cut set, exact probability (all inclusion-exclusion terms), rare event | equal |
+| Three Motor (house events, a component) | every cut set, exact and rare-event probability through `ftar time` (only it simplifies with house events) | equal |
+| HIPPS (2-out-of-3 gate) | cut sets by order | equal; its events use GLM and periodic-test models, which are not converted, so no probabilities |
+| 200 events (generated), order limit 15 | 287 cut sets, rare event | equal |
+| Chinese (Aralia) | 392 cut sets by order, rare event, cut sets per event, importance | equal (below) |
+| Baobab 2 (Aralia) | 4805 cut sets by order | equal |
+| Baobab 1 (Aralia) | order limits 4 and 8: 72 and 25892 cut sets, events, by order | equal |
+| Baobab 1, all orders | 46188 cut sets by order, rare event | equal, but ftar needs about 4.5 minutes in a release build (SCRAM: seconds), so the test is `#[ignore]` |
+
+Importance on the Chinese tree, under the rare-event approximation:
+
+- OpenFTA's importance (`prob`, one term) is SCRAM's criticality (CIF) for all 25 events.
+- `ftar time --order 1`: diagnostic (Fussell-Vesely) is SCRAM's CIF and RRW is SCRAM's RRW for all 25 events.
+- Not compared, because the definitions differ: Birnbaum (MIF), RAW and PFTA's criticality take `T[e=1]` as
+  the cut sets with `e` removed and minimised again (PFTA), where SCRAM puts `p(e) = 1` into the rare-event
+  sum without minimising, so ftar's values are a little lower (e1: MIF 0.0768 against 0.0800). SCRAM's DIF
+  is `P(e | top)`, not Fussell-Vesely. At full order the two ways agree.
+
+Not used: CEA9601 (NOT gates, which ftar's engine has no gate for), BSCU and Small Tree (parameters and
+distributions in MEF expressions), event trees, common-cause groups and substitutions. The other Aralia
+trees in SCRAM have no expected values in its tests.
 
 ## Confirmed equal
 

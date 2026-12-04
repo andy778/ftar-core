@@ -70,6 +70,8 @@ ftar was checked against the original, not just ported:
 - A native build of OpenFTA's C core (`tools/openfta-native/`) wrote reports for every example tree.
   ftar's cut sets reports are **identical**, and its probability reports agree to float precision.
 - A brute-force oracle evaluates each tree by truth table and is compared with the analysis on generated trees.
+- An independent tool: SCRAM's benchmark trees (including Rauzy's Chinese and Baobab trees from the Aralia set)
+  give the cut sets, probabilities and importances SCRAM's own tests expect.
 - Every input is treated as untrusted: no `unsafe`, no panics on bad files, parsers fuzzed on every pull request,
   mutation testing and coverage tracked (badges above).
 
@@ -138,6 +140,7 @@ Java 21 baseline of the original: <https://github.com/andy778/OpenFTA/tree/dev>.
 - [x] `ftar` CLI, JSON automation tools (`ftar tools|call|run`) and an MCP server (`ftar mcp --root DIR`, see docs/mcp.md)
 - [x] GUI compared with OpenFTA's menus, shortcuts and dialogs item by item (docs/GUI-PARITY.md); the gaps are tickets
 - [x] Compare numbers with reports from the original engine: a native build of OpenFTA's C core (`tools/openfta-native/`) made the fixtures in `crates/core/tests/data/openfta/`; cut sets reports are identical, probability reports agree to float precision (docs/VERIFICATION.md)
+- [x] Compare with an independent tool: SCRAM's Open-PSA benchmark trees in `crates/core/tests/data/scram/` (Theatre, Lift, Three Motor, ne574, HIPPS, Two Train, 200 events, Chinese, Baobab 1 and 2) give SCRAM's cut sets, exact and rare-event probabilities and importances (docs/VERIFICATION.md)
 - [x] Failure statistics report, text report files compatible with OpenFTA
 - [x] Writing `.fta`/`.ped`, tree editing (GUI: add/delete/move/retype/rename, cut/copy/paste of whole branches (also between trees, with their event data; MCP/automation `tree_edit` move/copy), event database, OpenPED-style primary event editor (Edit > Primary events) that also lists the other trees in the folder using an event (an ftar addition; MCP/automation `event_usage`), undo/redo, save, unsaved-changes prompt)
 - [x] Primary event database as its own window (OpenPED, File/Edit > Primary event database...): new/open/save/save as a `.ped` without a tree, export text file, copy events between the database and the tree's, link a tree event to a database event (asks when types differ); headless `database::{export_text, copy_events, link_node}`
