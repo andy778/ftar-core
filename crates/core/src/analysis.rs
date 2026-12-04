@@ -6,6 +6,7 @@
 //! * an *analysed* condition as first child of an OR/XOR is ANDed with the result
 //! * *not analysed* conditions and transfer-outs are ignored
 
+use std::cell::Cell;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
@@ -84,24 +85,60 @@ pub fn minimal_cut_sets(tree: &Tree) -> Result<Vec<CutSet>> {
 
 /// Minimal cut sets of order ≤ `max_order`, sorted by order then name.
 pub fn minimal_cut_sets_limited(tree: &Tree, max_order: usize) -> Result<Vec<CutSet>> {
+    minimal_cut_sets_up_to(tree, max_order).map(|l| l.sets)
+}
+
+/// Minimal cut sets up to an order, and whether the order limit left any
+/// candidate out.
+#[derive(Debug, Clone)]
+pub struct LimitedCutSets {
+    /// Sorted by order then name.
+    pub sets: Vec<CutSet>,
+    /// True when a cut set above the order limit was left out while they were
+    /// generated. Then an analysis of `sets` covers only part of the tree: its
+    /// top probability is a lower bound (#176). It can be true when the left
+    /// out set would not have been minimal; the bound still holds.
+    pub order_limited: bool,
+}
+
+/// [`minimal_cut_sets_limited`], saying whether the limit left anything out.
+pub fn minimal_cut_sets_up_to(tree: &Tree, max_order: usize) -> Result<LimitedCutSets> {
     // Intern every event name once, in name order, so comparing the `u32` ids
     // is the same as comparing the names.
     let mut names = BTreeSet::new();
     collect_ids(&tree.root, &mut names);
     let table: Vec<Arc<str>> = names.into_iter().map(Arc::from).collect();
-    let cx = Interner { table };
+    let cx = Interner {
+        table,
+        dropped: Cell::new(false),
+    };
     let sets = match eval(&tree.root, max_order, &cx)? {
         Some(v) => minimise(v),
         None => Vec::new(),
     };
-    Ok(sets
-        .into_iter()
-        .map(|s| CutSet(s.iter().map(|&i| cx.table[i as usize].clone()).collect()))
-        .collect())
+    Ok(LimitedCutSets {
+        sets: sets
+            .into_iter()
+            .map(|s| CutSet(s.iter().map(|&i| cx.table[i as usize].clone()).collect()))
+            .collect(),
+        order_limited: cx.dropped.get(),
+    })
+}
+
+/// One sentence for a probability result whose cut sets the order limit cut
+/// short (#176). OpenFTA prints the same numbers, "Exact value" included,
+/// without saying so.
+pub fn order_limit_note(max_order: usize) -> String {
+    format!(
+        "The order limit {max_order} left out larger cut sets: the values above are for the cut \
+         sets up to order {max_order}, and a lower bound on the top event probability."
+    )
 }
 
 struct Interner {
     table: Vec<Arc<str>>,
+    /// Set when the order limit drops a candidate cut set.
+    dropped: Cell<bool>,
 }
 
 impl Interner {
@@ -140,7 +177,11 @@ fn eval(n: &Node, limit: usize, cx: &Interner) -> Result<Option<Vec<Ids>>> {
             let id = cx
                 .id(&n.id)
                 .ok_or_else(|| Error::Parse("primary event id was not interned".into()))?;
-            Ok((limit >= 1).then(|| vec![Box::from([id])]).or(Some(vec![])))
+            if limit == 0 {
+                cx.dropped.set(true);
+                return Ok(Some(vec![]));
+            }
+            Ok(Some(vec![Box::from([id])]))
         }
         ConditionNotAnalysed | TransferOut => Ok(None),
         TransferIn => Err(Error::Unsupported(format!(
@@ -168,7 +209,7 @@ fn eval(n: &Node, limit: usize, cx: &Interner) -> Result<Option<Vec<Ids>>> {
             }
             let acc = acc.map(minimise);
             Ok(match (acc, cond) {
-                (Some(a), Some(c)) => Some(and(&a, &c, limit)),
+                (Some(a), Some(c)) => Some(and(&a, &c, limit, &cx.dropped)),
                 (None, c) => c,
                 (a, None) => a,
             })
@@ -179,7 +220,7 @@ fn eval(n: &Node, limit: usize, cx: &Interner) -> Result<Option<Vec<Ids>>> {
                 if let Some(s) = eval(c, limit, cx)? {
                     acc = Some(match acc {
                         None => s,
-                        Some(a) => and(&a, &s, limit),
+                        Some(a) => and(&a, &s, limit, &cx.dropped),
                     });
                 }
             }
@@ -229,7 +270,9 @@ fn is_subset(k: &[u32], s: &[u32]) -> bool {
     true
 }
 
-fn and(a: &[Ids], b: &[Ids], limit: usize) -> Vec<Ids> {
+/// Every union of a set from `a` with one from `b`, up to `limit` events;
+/// `dropped` is set if a longer one is left out.
+fn and(a: &[Ids], b: &[Ids], limit: usize, dropped: &Cell<bool>) -> Vec<Ids> {
     let mut out: Vec<Ids> = Vec::new();
     let mut buf = Vec::new();
     for x in a {
@@ -237,6 +280,8 @@ fn and(a: &[Ids], b: &[Ids], limit: usize) -> Vec<Ids> {
             union_into(x, y, &mut buf);
             if buf.len() <= limit {
                 out.push(buf.as_slice().into());
+            } else {
+                dropped.set(true);
             }
         }
     }
@@ -434,6 +479,11 @@ pub struct ProbabilityReport {
     /// Set when the [`MAX_COMBINATIONS`] budget stopped the expansion before
     /// the terms that were asked for.
     pub stopped: Option<TermsStopped>,
+    /// The order limit, when it left out cut sets: every number in the report
+    /// is then for the cut sets up to that order, and `top` is a lower bound
+    /// on the tree's top probability even when `exact` (#176). See
+    /// [`order_limit_note`].
+    pub order_limited: Option<usize>,
     /// True when the tree has a XOR gate, which was analysed as OR (see
     /// [`XOR_AS_OR`]). The value is OpenFTA's, not that of an exclusive OR.
     pub xor_as_or: bool,
@@ -446,7 +496,10 @@ pub fn probability_report(
     opts: &ProbabilityOptions,
 ) -> Result<ProbabilityReport> {
     crate::model::check_unit_time(opts.unit_time)?;
-    let sets = minimal_cut_sets_limited(tree, opts.max_order)?;
+    let LimitedCutSets {
+        sets,
+        order_limited,
+    } = minimal_cut_sets_up_to(tree, opts.max_order)?;
 
     // Primary events in OpenFTA list order, then index them.
     let ids = tree.primary_event_ids();
@@ -527,6 +580,7 @@ pub fn probability_report(
     Ok(ProbabilityReport {
         exact: terms.len() == n_sets,
         stopped,
+        order_limited: order_limited.then_some(opts.max_order),
         xor_as_or: tree.nodes().iter().any(|n| n.kind == EventType::Xor),
         cut_sets,
         terms,
