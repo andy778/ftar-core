@@ -87,6 +87,7 @@ fn probability_report_order_limit_note() {
         stopped: None,
         order_limited: None,
         xor_as_or: false,
+        priority_and_as_and: false,
         events: vec![],
     };
     let r = probability_report_text("t", TIME, &primary_event_order(&p.tree), 2, &opts, &rep);

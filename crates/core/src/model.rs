@@ -141,6 +141,11 @@ impl Tree {
     /// order of OpenFTA's event list, which inserts every event at its
     /// `strcmp` position (`event_list.c`, `rec_expand_tree`), so reports and
     /// the Monte Carlo "first failure" follow it.
+    /// True when the tree has a node of this kind, such as a XOR gate.
+    pub fn has(&self, kind: EventType) -> bool {
+        self.nodes().iter().any(|n| n.kind == kind)
+    }
+
     pub fn primary_event_ids(&self) -> Vec<String> {
         let mut ids: Vec<String> = self
             .nodes()

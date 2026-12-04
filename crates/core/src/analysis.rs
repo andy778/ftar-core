@@ -485,6 +485,12 @@ impl TermsStopped {
     }
 }
 
+/// The note a probability or Monte Carlo result carries when its tree has a
+/// PRIORITY-AND gate ([`ProbabilityReport::priority_and_as_and`]).
+pub const PRIORITY_AND_AS_AND: &str = "PRIORITY-AND gates were analysed as AND, as in OpenFTA: \
+     the value counts the inputs failing in any order, so it overstates a gate that needs them \
+     in sequence.";
+
 /// The note a probability result carries when its tree has a XOR gate
 /// ([`ProbabilityReport::xor_as_or`]).
 pub const XOR_AS_OR: &str = "XOR gates were analysed as OR, as in OpenFTA: the value also \
@@ -548,6 +554,9 @@ pub struct ProbabilityReport {
     /// True when the tree has a XOR gate, which was analysed as OR (see
     /// [`XOR_AS_OR`]). The value is OpenFTA's, not that of an exclusive OR.
     pub xor_as_or: bool,
+    /// True when the tree has a PRIORITY-AND gate, which was analysed as AND
+    /// (see [`PRIORITY_AND_AS_AND`]).
+    pub priority_and_as_and: bool,
     pub events: Vec<EventImportance>,
 }
 
@@ -642,7 +651,8 @@ pub fn probability_report(
         exact: terms.len() == n_sets,
         stopped,
         order_limited: order_limited.then_some(opts.max_order),
-        xor_as_or: tree.nodes().iter().any(|n| n.kind == EventType::Xor),
+        xor_as_or: tree.has(EventType::Xor),
+        priority_and_as_and: tree.has(EventType::PriorityAnd),
         cut_sets,
         terms,
         partial_sums,
