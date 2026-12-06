@@ -25,7 +25,7 @@ jiff = "1"
 test-no-launch = []
 
 [dev-dependencies]
-egui_kittest = { version = "0.37", features = ["eframe"] }
+egui_kittest = { version = "0.38", features = ["eframe"] }
 # The crate's tests build it with test-no-launch; normal builds (resolver 2) do not get it.
 ftar-gui = { path = ".", features = ["test-no-launch"] }
 
