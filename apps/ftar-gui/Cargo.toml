@@ -15,7 +15,7 @@ path = "src/main.rs"
 ftar-core = { path = "../../crates/core" }
 ftar-render = { path = "../../crates/render" }
 ftar-bundle = { path = "../../crates/bundle" }
-eframe = "0.37"
+eframe = "0.38"
 rfd = "0.18"
 jiff = "1"
 
