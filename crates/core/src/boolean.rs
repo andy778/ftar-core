@@ -97,12 +97,13 @@ fn compile(n: &Node, pos: &HashMap<&str, usize>) -> Result<Option<Expr>> {
             for c in kids {
                 xs.extend(compile(c, pos)?);
             }
-            let body = match xs.len() {
-                0 => None,
-                1 if n.kind != Xor => xs.pop(),
-                _ if n.kind == Xor => Some(Expr::ExactlyOne(xs)),
-                _ => Some(Expr::Or(xs)),
-            };
+            let body = (!xs.is_empty()).then(|| {
+                if n.kind == Xor {
+                    Expr::ExactlyOne(xs)
+                } else {
+                    Expr::Or(xs)
+                }
+            });
             Ok(match (body, cond) {
                 (Some(b), Some(c)) => Some(Expr::And(vec![c, b])),
                 (b, None) => b,
@@ -114,11 +115,7 @@ fn compile(n: &Node, pos: &HashMap<&str, usize>) -> Result<Option<Expr>> {
             for c in &n.children {
                 xs.extend(compile(c, pos)?);
             }
-            Ok(match xs.len() {
-                0 => None,
-                1 => xs.pop(),
-                _ => Some(Expr::And(xs)),
-            })
+            Ok((!xs.is_empty()).then_some(Expr::And(xs)))
         }
     }
 }
@@ -342,6 +339,16 @@ mod tests {
         // A xor (A and B) = A and not B
         let p = e.probability(&[0.3, 0.4]).unwrap();
         assert!((p - 0.3 * 0.6).abs() < 1e-15, "{p}");
+    }
+
+    #[test]
+    fn events_are_ordered_by_first_appearance_then_the_rest() {
+        let e = Expr::Or(vec![
+            Expr::And(vec![ev(3), ev(1)]),
+            Expr::ExactlyOne(vec![ev(1), ev(4)]),
+        ]);
+        // 3, 1, 4 in the expression; 0, 2 and 5 after them in index order.
+        assert_eq!(order(&e, 6), vec![3, 1, 4, 0, 2, 5]);
     }
 
     #[test]
