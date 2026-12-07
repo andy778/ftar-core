@@ -1065,7 +1065,7 @@ fn analysis_probability_reports_where_the_budget_stopped_it() {
 
 /// A XOR is analysed as OR, as in OpenFTA; the result says so (#177).
 #[test]
-fn analysis_probability_notes_a_xor_analysed_as_or() {
+fn analysis_probability_notes_a_xor_analysed_as_exclusive_or() {
     let dir = std::env::temp_dir().join(format!("ftar_auto_xor_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let ev = |id: &str| {
@@ -1087,25 +1087,32 @@ fn analysis_probability_notes_a_xor_analysed_as_or() {
         .call("analysis_montecarlo", &json!({ "trials": 1000 }))
         .unwrap();
     std::fs::remove_dir_all(&dir).ok();
-    assert_eq!(m["xor_as_or"], p["xor_as_or"]);
-    assert_eq!(p["top"], 0.75);
+    // Exactly one of two events at 0.5: 0.5, not OpenFTA's 0.75 (#201).
+    assert_eq!(p["top"], 0.5);
+    assert_eq!(p["exact"], true);
     assert!(
-        p["xor_as_or"]
+        p["xor_exclusive"]
             .as_str()
             .unwrap()
-            .starts_with("XOR gates were analysed as OR")
+            .starts_with("XOR gates were analysed as exclusive OR")
+    );
+    assert!(
+        m["xor_exclusive"]
+            .as_str()
+            .unwrap()
+            .starts_with("XOR gates were simulated as exclusive OR")
     );
 
     let mut t = session();
     t.call("tree_open", &json!({ "path": "theatre.fta" }))
         .unwrap();
     assert_eq!(
-        t.call("analysis_probability", &json!({})).unwrap()["xor_as_or"],
+        t.call("analysis_probability", &json!({})).unwrap()["xor_exclusive"],
         Value::Null
     );
     assert_eq!(
         t.call("analysis_montecarlo", &json!({ "trials": 1000 }))
-            .unwrap()["xor_as_or"],
+            .unwrap()["xor_exclusive"],
         Value::Null
     );
 }

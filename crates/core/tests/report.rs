@@ -86,7 +86,7 @@ fn probability_report_order_limit_note() {
         exact: true,
         stopped: None,
         order_limited: None,
-        xor_as_or: false,
+        xor_exclusive: false,
         priority_and_as_and: false,
         events: vec![],
     };

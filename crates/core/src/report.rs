@@ -50,7 +50,8 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use crate::analysis::{
-    CutSet, PRIORITY_AND_AS_AND, ProbabilityOptions, ProbabilityReport, XOR_AS_OR,
+    CutSet, PRIORITY_AND_AS_AND, ProbabilityOptions, ProbabilityReport, XOR_EXCLUSIVE,
+    XOR_EXCLUSIVE_MC,
 };
 use crate::model::{PrimaryEventDb, Tree};
 use crate::montecarlo::{MonteCarloOptions, MonteCarloReport};
@@ -434,9 +435,9 @@ pub fn probability_report_text(
     if let Some(order) = report.order_limited {
         let _ = write!(out, "\n{}\n", crate::analysis::order_limit_note(order));
     }
-    // ftar only (#177): OpenFTA prints the OR value of a XOR without comment.
-    if report.xor_as_or {
-        let _ = write!(out, "\n{}\n", XOR_AS_OR);
+    // ftar only (#177, #201): OpenFTA prints the OR value of a XOR without comment.
+    if report.xor_exclusive {
+        let _ = write!(out, "\n{XOR_EXCLUSIVE}\n");
     }
     // ftar only (#186): OpenFTA analyses a PRIORITY-AND as AND without comment.
     if report.priority_and_as_and {
@@ -542,9 +543,9 @@ pub fn monte_carlo_report_text(
             fmt_e(err)
         ),
     };
-    // ftar only (#185): OpenFTA simulates a XOR as OR without comment.
-    if report.xor_as_or {
-        let _ = write!(out, "{XOR_AS_OR}\n\n");
+    // ftar only (#185, #201): OpenFTA simulates a XOR as OR without comment.
+    if report.xor_exclusive {
+        let _ = write!(out, "{XOR_EXCLUSIVE_MC}\n\n");
     }
     if report.priority_and_as_and {
         let _ = write!(out, "{PRIORITY_AND_AS_AND}\n\n");
