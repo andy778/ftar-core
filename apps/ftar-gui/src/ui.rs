@@ -1593,8 +1593,8 @@ impl App {
                     if let Some(order) = r.order_limited {
                         ui.label(ftar_core::analysis::order_limit_note(order));
                     }
-                    if r.xor_as_or {
-                        ui.label(ftar_core::analysis::XOR_AS_OR);
+                    if r.xor_exclusive {
+                        ui.label(ftar_core::analysis::XOR_EXCLUSIVE);
                     }
                     if r.priority_and_as_and {
                         ui.label(ftar_core::analysis::PRIORITY_AND_AS_AND);
@@ -1623,8 +1623,8 @@ impl App {
                         ),
                     });
                     ui.monospace(format!("P(any failure)  {:.4E}", r.any_component_failure));
-                    if r.xor_as_or {
-                        ui.label(ftar_core::analysis::XOR_AS_OR);
+                    if r.xor_exclusive {
+                        ui.label(ftar_core::analysis::XOR_EXCLUSIVE_MC);
                     }
                     if r.priority_and_as_and {
                         ui.label(ftar_core::analysis::PRIORITY_AND_AS_AND);

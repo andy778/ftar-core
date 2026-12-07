@@ -26,7 +26,8 @@ OpenFTA cannot open a `.ped` with CRLF line ends (item 20), so `generate.sh` con
 The oracle evaluates the boolean function of the fault tree by truth table over all primary events.
 It mirrors `eval_tree` (`treeUtil.c:1828-1895`) on the "process tree" built by
 `generate_processing_pointers` (`item.c:190-233`): intermediate events and transfer-outs are transparent,
-AND/INHIBIT/PRIORITY-AND are conjunctions, OR/XOR disjunctions, an analysed condition as first child of an OR/XOR
+AND/INHIBIT/PRIORITY-AND are conjunctions, OR/XOR disjunctions (a second table reads XOR as exactly one input, for the
+top probability and Monte Carlo of trees with a XOR, item 27), an analysed condition as first child of an OR/XOR
 must hold, a not-analysed first child is ignored, a transfer-in evaluates the head of the transferred tree.
 From the truth table it derives and compares with the library:
 
@@ -40,7 +41,8 @@ Inputs: 300 seeded random trees (own PRNG; shared events, nested intermediates/g
 analysed and not-analysed conditions, transfer-in files with transfer-out markers, `L` events, `.fta`/`.ped`
 written to disk and loaded through `Project::load`), plus every example tree: `theatre`, `lift`, `three_levels`
 (top/middle/bottom), `Three Motor Example (Motor 2 Only)` + `T.fta` (54 cut sets), `transTest*`.
-Mutation check: treating XOR as AND makes the random test fail.
+Mutation check: treating XOR as AND makes the random test fail, and so does building the exact XOR value as OR
+(`boolean.rs`).
 
 Result: the cut sets, exact probabilities and importances agree with the oracle on all of them.
 `Three Motor` has 54 cut sets, so only the order-limited probabilities (<= 16 sets) are compared there.
@@ -113,7 +115,7 @@ trees in SCRAM have no expected values in its tests.
 
 | Item | C | Rust |
 |---|---|---|
-| XOR analysed as OR (ftar says so in the result, item 26) | `CutSetsByAlgebraicMethod.c:104-105` | `analysis.rs` `Or \| Xor` |
+| XOR cut sets as OR (the top probability and Monte Carlo use a true exclusive OR, item 27) | `CutSetsByAlgebraicMethod.c:104-105` | `analysis.rs` `Or \| Xor` |
 | INHIBIT and PRIORITY_AND are plain AND | `…Algebraic…c:154-156` | `And \| Inhibit \| PriorityAnd` |
 | Analysed condition first in OR/XOR is ANDed with the OR of the rest; not-analysed first child ignored | `…c:113-125, 144-150` | `analysis.rs` Or branch |
 | In AND, a not-analysed first child is skipped; NULL children skipped | `…c:162-181` | `None` results skipped |
@@ -265,7 +267,20 @@ trees in SCRAM have no expected values in its tests.
     Monte Carlo samples the same cut sets, so its results carry the note too (`MonteCarloReport::xor_as_or`, issue #185).
     Trees without a XOR, including every example file, give the same report as before. Tests:
     `crates/core/tests/xor_note.rs`, `analysis_probability_notes_a_xor_analysed_as_or`,
-    `probability_tab_notes_a_xor_analysed_as_or`, `monte_carlo_tab_notes_a_xor_simulated_as_or`.
+    `probability_tab_notes_a_xor_analysed_as_or`, `monte_carlo_tab_notes_a_xor_simulated_as_or`. Superseded by item 27.
+
+27. **XOR as a true exclusive OR** (issue #201, reported by a tester): a XOR of two events with probability 1 gave 1, where
+    an exclusive OR (exactly one input occurs) never occurs. ftar departs from OpenFTA here: for a tree with a XOR gate,
+    `ProbabilityReport::top` is the exact probability of the whole tree with each XOR as exactly one input, computed from a
+    binary decision diagram (`crate::boolean`), so events shared between a XOR's inputs count correctly; `exact` is true,
+    whatever the order limit or term budget. Cut sets cannot say "and not", so the cut sets, inclusion-exclusion terms and
+    importances still read XOR as OR, as OpenFTA does. Monte Carlo evaluates the tree on every run, so a run fails only
+    when the exclusive top event occurs; its cut-set counts still read XOR as OR. The results say so (`XOR_EXCLUSIVE`,
+    `XOR_EXCLUSIVE_MC`; `xor_exclusive` in `ProbabilityReport`, `MonteCarloReport` and the MCP tools, which replaces
+    `xor_as_or`). The time analysis works from cut sets and still reads XOR as OR. Trees without a XOR give the same
+    results as before. Tests: `boolean.rs` (BDD against enumeration on random expressions), `crates/core/tests/xor_note.rs`,
+    the truth-table oracle in `verify.rs` (exclusive table for top and Monte Carlo), `analysis_probability_notes_a_xor_analysed_as_exclusive_or`,
+    `probability_tab_notes_a_xor_analysed_as_exclusive_or`, `monte_carlo_tab_notes_a_xor_simulated_as_exclusive_or`.
 
 ### Notes on the C snapshot
 

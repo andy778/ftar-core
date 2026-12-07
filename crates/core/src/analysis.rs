@@ -2,7 +2,8 @@
 //!
 //! Semantics follow OpenFTA's algebraic method:
 //! * AND / inhibit / priority-AND → product of children
-//! * OR / XOR → union of children (XOR is analysed as OR, as in OpenFTA)
+//! * OR / XOR → union of children (cut sets read XOR as OR, as in OpenFTA;
+//!   the top probability of a tree with a XOR is exact, see [`crate::boolean`])
 //! * an *analysed* condition as first child of an OR/XOR is ANDed with the result
 //! * *not analysed* conditions and transfer-outs are ignored
 
@@ -683,9 +684,16 @@ pub const PRIORITY_AND_AS_AND: &str = "PRIORITY-AND gates were analysed as AND, 
      in sequence.";
 
 /// The note a probability result carries when its tree has a XOR gate
-/// ([`ProbabilityReport::xor_as_or`]).
-pub const XOR_AS_OR: &str = "XOR gates were analysed as OR, as in OpenFTA: the value also \
-     counts the cases where more than one input occurs, so it overstates a true exclusive OR.";
+/// ([`ProbabilityReport::xor_exclusive`]).
+pub const XOR_EXCLUSIVE: &str = "XOR gates were analysed as exclusive OR (exactly one input \
+     occurs): the exact value is for the whole tree, whatever the order limit. OpenFTA reads \
+     XOR as OR, and so do the cut sets, the terms and the importances, which also count the \
+     cases where more than one input occurs.";
+
+/// The note a Monte Carlo result carries when its tree has a XOR gate
+/// ([`crate::montecarlo::MonteCarloReport::xor_exclusive`]).
+pub const XOR_EXCLUSIVE_MC: &str = "XOR gates were simulated as exclusive OR (exactly one input \
+     occurs). OpenFTA reads XOR as OR, and so do the cut-set counts.";
 
 /// `C(n, k)`, saturating at `u128::MAX`.
 fn binomial(n: usize, k: usize) -> u128 {
@@ -742,9 +750,11 @@ pub struct ProbabilityReport {
     /// on the tree's top probability even when `exact` (#176). See
     /// [`order_limit_note`].
     pub order_limited: Option<usize>,
-    /// True when the tree has a XOR gate, which was analysed as OR (see
-    /// [`XOR_AS_OR`]). The value is OpenFTA's, not that of an exclusive OR.
-    pub xor_as_or: bool,
+    /// True when the tree has a XOR gate (see [`XOR_EXCLUSIVE`]). `top` is
+    /// then the exact probability with XOR as exclusive OR, for the whole
+    /// tree, and `exact` is true; the cut sets, `terms`, `partial_sums` and
+    /// `events` still read XOR as OR, as OpenFTA does (#201).
+    pub xor_exclusive: bool,
     /// True when the tree has a PRIORITY-AND gate, which was analysed as AND
     /// (see [`PRIORITY_AND_AS_AND`]).
     pub priority_and_as_and: bool,
@@ -813,6 +823,18 @@ pub fn probability_report(
         partial_sums.push(top);
     }
 
+    // A cut set cannot say "and not", so the expansion above reads XOR as OR.
+    // The exact value of the tree comes from its Boolean function (#201).
+    let xor_exclusive = tree.has(EventType::Xor);
+    let mut exact = terms.len() == n_sets;
+    if xor_exclusive {
+        top = match crate::boolean::Expr::compile(tree, &ids)? {
+            Some(e) => e.probability(&probs)?,
+            None => 0.0,
+        };
+        exact = true;
+    }
+
     // One pass over the cut sets, not one per event (#180). Each event still
     // adds its cut sets' probabilities in cut set order, so the sums are the
     // same as before.
@@ -839,10 +861,10 @@ pub fn probability_report(
         .collect();
 
     Ok(ProbabilityReport {
-        exact: terms.len() == n_sets,
+        exact,
         stopped,
         order_limited: order_limited.then_some(opts.max_order),
-        xor_as_or: tree.has(EventType::Xor),
+        xor_exclusive,
         priority_and_as_and: tree.has(EventType::PriorityAnd),
         cut_sets,
         terms,
