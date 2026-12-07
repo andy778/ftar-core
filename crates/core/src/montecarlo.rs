@@ -10,7 +10,9 @@
 //! rare. [`Method::Direct`] is OpenFTA's `SLOW` variant: every event is drawn on
 //! every trial.
 //!
-//! The system fails when every event of some minimal cut set has failed. Every
+//! The system fails when every event of some minimal cut set has failed; in a
+//! tree with a XOR gate, when its top event occurs with XOR as exclusive OR
+//! (#201), as cut sets read XOR as OR. Every
 //! distinct failure vector is recorded with its count (OpenFTA keeps them all:
 //! `MONTE_MAX_F` is 0 = unlimited). The PRNG is built in, so results are
 //! reproducible per seed (they cannot match the C `rand()` stream).
@@ -83,9 +85,10 @@ pub struct MonteCarloReport {
     /// Every distinct failure vector that caused a system failure, with its
     /// count, most frequent first (ties in lexicographic order).
     pub modes: Vec<(CutSet, u64)>,
-    /// True when the tree has a XOR gate, which was simulated as OR (see
-    /// [`crate::analysis::XOR_AS_OR`]).
-    pub xor_as_or: bool,
+    /// True when the tree has a XOR gate, which was simulated as exclusive
+    /// OR (see [`crate::analysis::XOR_EXCLUSIVE_MC`]). `cut_set_hits` still
+    /// read XOR as OR.
+    pub xor_exclusive: bool,
     /// True when the tree has a PRIORITY-AND gate, which was simulated as AND
     /// (see [`crate::analysis::PRIORITY_AND_AS_AND`]).
     pub priority_and_as_and: bool,
@@ -155,6 +158,14 @@ pub fn simulate(
         })
         .collect();
 
+    // Cut sets read XOR as OR: a tree with a XOR is evaluated as a whole.
+    let xor_exclusive = tree.has(EventType::Xor);
+    let exclusive = if xor_exclusive {
+        Some(crate::boolean::Expr::compile(tree, &ids)?)
+    } else {
+        None
+    };
+
     let (rel, any) = first_failure_weights(&probs);
     let first_failure = opts.method == Method::FirstFailure;
     let bas_prob = if first_failure { any } else { 1.0 };
@@ -198,6 +209,9 @@ pub fn simulate(
                 top = true;
             }
         }
+        if let Some(e) = &exclusive {
+            top = e.as_ref().is_some_and(|e| e.holds(&failed));
+        }
         if top {
             system_failures += 1;
             for (c, f) in event_failures.iter_mut().zip(&failed) {
@@ -231,7 +245,7 @@ pub fn simulate(
         event_failures: ids.into_iter().zip(event_failures).collect(),
         cut_set_hits: sets.into_iter().zip(hits).collect(),
         modes,
-        xor_as_or: tree.has(EventType::Xor),
+        xor_exclusive,
         priority_and_as_and: tree.has(EventType::PriorityAnd),
     })
 }

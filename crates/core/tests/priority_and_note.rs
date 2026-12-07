@@ -30,7 +30,7 @@ fn a_priority_and_keeps_openftas_number_and_says_so() {
     // OpenFTA's number: P(A and B or C) = 0.25 + 0.1 - 0.025, every order of A and B.
     assert!((r.top - 0.325).abs() < 1e-12, "{}", r.top);
     assert!(r.priority_and_as_and);
-    assert!(!r.xor_as_or);
+    assert!(!r.xor_exclusive);
     let text = probability_report_text("pand", "t", &tree.primary_event_ids(), 1, &opts, &r);
     assert!(text.contains(PRIORITY_AND_AS_AND), "{text}");
 }
