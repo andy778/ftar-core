@@ -183,7 +183,7 @@ impl App {
         if let Some((_, _, tex)) = &self.preview.tex {
             egui::ScrollArea::both().show(ui, |ui| {
                 let avail = ui.available_width().max(200.0);
-                let size = tex.size_vec2();
+                let size = tex.resolution_vec2();
                 let k = (avail / size.x).min(1.0);
                 ui.add(
                     egui::Image::new((tex.id(), size * k))
