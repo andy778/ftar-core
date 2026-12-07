@@ -1236,7 +1236,7 @@ dependencies = [
 
 [[package]]
 name = "ftar-automation"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "ftar-core",
  "ftar-render",
@@ -1245,7 +1245,7 @@ dependencies = [
 
 [[package]]
 name = "ftar-bundle"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "ftar-core",
  "zip",
@@ -1253,7 +1253,7 @@ dependencies = [
 
 [[package]]
 name = "ftar-cli"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "ftar-automation",
  "ftar-bundle",
@@ -1265,11 +1265,11 @@ dependencies = [
 
 [[package]]
 name = "ftar-core"
-version = "0.7.0"
+version = "0.7.1"
 
 [[package]]
 name = "ftar-gui"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "eframe",
  "egui_kittest",
@@ -1283,7 +1283,7 @@ dependencies = [
 
 [[package]]
 name = "ftar-mcp"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "ftar-automation",
  "serde_json",
@@ -1291,7 +1291,7 @@ dependencies = [
 
 [[package]]
 name = "ftar-render"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "ftar-core",
  "jpeg-encoder",
