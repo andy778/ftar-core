@@ -5,7 +5,9 @@
 //!
 //! * intermediate events and transfer-out markers are transparent (the C
 //!   "processing pointers" skip them),
-//! * AND / INHIBIT / PRIORITY-AND = conjunction, OR / XOR = disjunction,
+//! * AND / INHIBIT / PRIORITY-AND = conjunction, OR / XOR = disjunction for
+//!   the cut sets; for the top probability and Monte Carlo a XOR holds when
+//!   exactly one input does (#201),
 //! * an analysed condition as first child of an OR/XOR must hold (it is ANDed
 //!   with the rest), a not-analysed condition as first child is ignored,
 //! * a transfer-in evaluates the head of the transferred tree.
@@ -72,6 +74,7 @@ enum Proc {
     Or {
         cond: Option<Box<Proc>>,
         kids: Vec<Proc>,
+        xor: bool,
     },
     And(Vec<Proc>),
 }
@@ -95,6 +98,7 @@ fn compile(n: &Node, res: Resolver) -> Proc {
             Proc::Or {
                 cond,
                 kids: ch[i..].iter().map(|c| compile(c, res)).collect(),
+                xor: n.kind == Xor,
             }
         }
         And | Inhibit | PriorityAnd => {
@@ -112,14 +116,17 @@ fn compile(n: &Node, res: Resolver) -> Proc {
     }
 }
 
-fn eval(p: &Proc, val: &dyn Fn(&str) -> bool) -> bool {
+/// The tree's function; with `exclusive`, a XOR holds when exactly one input does.
+fn eval(p: &Proc, val: &dyn Fn(&str) -> bool, exclusive: bool) -> bool {
     match p {
         Proc::Leaf(id) => val(id),
         Proc::True => true,
-        Proc::Or { cond, kids } => {
-            cond.as_ref().is_none_or(|c| eval(c, val)) && kids.iter().any(|k| eval(k, val))
+        Proc::Or { cond, kids, xor } => {
+            let n = kids.iter().filter(|k| eval(k, val, exclusive)).count();
+            let body = if *xor && exclusive { n == 1 } else { n > 0 };
+            cond.as_ref().is_none_or(|c| eval(c, val, exclusive)) && body
         }
-        Proc::And(kids) => kids.iter().all(|k| eval(k, val)),
+        Proc::And(kids) => kids.iter().all(|k| eval(k, val, exclusive)),
     }
 }
 
@@ -139,7 +146,10 @@ fn collect_ids(n: &Node, res: Resolver, out: &mut BTreeSet<String>) {
 
 struct Oracle {
     ids: Vec<String>,
+    /// XOR read as OR: the function the cut sets describe.
     truth: Vec<bool>,
+    /// XOR as exclusive OR: the top event the probability and Monte Carlo give.
+    exclusive: Vec<bool>,
 }
 
 impl Oracle {
@@ -154,13 +164,20 @@ impl Oracle {
             .map(|(i, x)| (x.as_str(), i))
             .collect();
         let top = compile(flatten(std::slice::from_ref(root))[0], res);
-        let truth = (0..1usize << ids.len())
-            .map(|mask| {
-                let val = |id: &str| mask >> index[id] & 1 == 1;
-                eval(&top, &val)
-            })
-            .collect();
-        Oracle { ids, truth }
+        let table = |exclusive: bool| -> Vec<bool> {
+            (0..1usize << ids.len())
+                .map(|mask| {
+                    let val = |id: &str| mask >> index[id] & 1 == 1;
+                    eval(&top, &val, exclusive)
+                })
+                .collect()
+        };
+        let (truth, exclusive) = (table(false), table(true));
+        Oracle {
+            ids,
+            truth,
+            exclusive,
+        }
     }
 
     /// Minimal true points of the function, as sets of event ids.
@@ -262,6 +279,10 @@ fn check(
 
     // (b) exact probability, with and without an order limit
     let p: Vec<f64> = o.ids.iter().map(|id| eff(probs, id, t)).collect();
+    // With a XOR, `top` is the exclusive value of the whole tree, whatever the
+    // order limit; the terms and importances still expand the cut sets (#201).
+    let xor = proj.tree.has(EventType::Xor);
+    let exclusive = o.prob(&p, |m| o.exclusive[m]);
     let mut checked = 0;
     for lim in [usize::MAX, 1, 2, 3] {
         let sets: Vec<CutSet> = want.iter().filter(|c| c.len() <= lim).cloned().collect();
@@ -278,13 +299,13 @@ fn check(
         };
         let r = probability_report(&proj.tree, &proj.db, &opts).unwrap();
         assert!(r.exact, "{label}: report not exact");
-        close(
-            r.top,
-            exact,
-            &format!("top probability (order {lim})"),
-            label,
-        );
-        if lim == usize::MAX {
+        let expanded = r.partial_sums.last().copied().unwrap_or(0.0);
+        close(expanded, exact, &format!("expansion (order {lim})"), label);
+        let top = if xor { exclusive } else { exact };
+        close(r.top, top, &format!("top (order {lim})"), label);
+        if xor {
+            assert!(r.xor_exclusive, "{label}: XOR note");
+        } else if lim == usize::MAX {
             // the function itself, not only its cut-set expansion
             close(
                 r.top,
@@ -334,14 +355,14 @@ fn check(
                 &format!("contribution of {}", e.id),
                 label,
             );
-            let pct = if exact > 0.0 {
-                100.0 * contrib / exact
+            let pct = if top > 0.0 {
+                100.0 * contrib / top
             } else {
                 0.0
             };
             // A subnormal top (products like 1e-300 * 1e-12 * ...) is 0 or a few
             // ulps depending on summation order, so a ratio of it means nothing.
-            if exact < f64::MIN_POSITIVE {
+            if top < f64::MIN_POSITIVE {
                 continue;
             }
             close(
@@ -623,7 +644,7 @@ fn random_trees_monte_carlo_agrees_with_truth_table() {
             .iter()
             .map(|id| eff(&c.probs, id, c.unit_time))
             .collect();
-        let exact = o.prob(&p, |m| o.truth[m]);
+        let exact = o.prob(&p, |m| o.exclusive[m]);
         if exact < 0.02 {
             continue;
         }
@@ -651,7 +672,7 @@ fn random_trees_monte_carlo_agrees_with_truth_table() {
             // event_failures / trials estimates P(top and event failed)
             for (id, n) in &r.event_failures {
                 let i = o.ids.iter().position(|x| x == id).unwrap();
-                let joint = o.prob(&p, |m| o.truth[m] && m >> i & 1 == 1);
+                let joint = o.prob(&p, |m| o.exclusive[m] && m >> i & 1 == 1);
                 let est = r.bas_prob * *n as f64 / trials as f64;
                 let tol = 6.0 * (joint * (1.0 - joint) / trials as f64).sqrt() + 1e-4;
                 assert!(

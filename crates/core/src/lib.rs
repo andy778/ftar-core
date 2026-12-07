@@ -4,11 +4,13 @@
 //! * [`parse`]   – readers for OpenFTA `.fta` (tree) and `.ped` (primary event database) files
 //! * [`project`]  – load a tree with its database and transfer-in trees
 //! * [`analysis`] – minimal cut sets, exact top-event probability, importance
+//! * [`boolean`]  – the tree as a Boolean function: exact value with XOR as exclusive OR
 //! * [`montecarlo`] – Monte Carlo simulation
 //! * [`text`]     – the plain-text tree format (`.ftt`, PFTA-compatible), tree and database in one file
 //! * [`quant`]    – time-dependent quantification with uncertainty (PFTA's analysis)
 
 pub mod analysis;
+pub mod boolean;
 pub mod database;
 pub mod edit;
 pub mod error;
