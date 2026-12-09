@@ -1,12 +1,12 @@
-//! The probability and Monte Carlo tabs say when a PRIORITY-AND gate was
-//! analysed as AND (#186).
+//! The probability and Monte Carlo tabs say that a PRIORITY-AND gate was
+//! analysed in order (#186, #209).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use eframe::egui::vec2;
 use egui_kittest::{Harness, kittest::Queryable};
 use ftar_gui::{App, Tab};
 
-fn shows_the_note(tab: Tab, tag: &str) {
+fn shows_the_note(tab: Tab, tag: &str, note: &str) {
     // a temporary folder: running an analysis writes its report next to the tree
     let dir = std::env::temp_dir().join(format!("ftar_gui_pand_{tag}_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -34,16 +34,24 @@ fn shows_the_note(tab: Tab, tag: &str) {
         .with_size(vec2(1280.0, 800.0))
         .build_eframe(move |_| app);
     h.run();
-    h.get_by_label_contains("PRIORITY-AND gates were analysed as AND");
+    h.get_by_label_contains(note);
     std::fs::remove_dir_all(&dir).ok();
 }
 
 #[test]
-fn probability_tab_notes_a_priority_and() {
-    shows_the_note(Tab::Probability, "prob");
+fn probability_tab_notes_a_priority_and_in_order() {
+    shows_the_note(
+        Tab::Probability,
+        "prob",
+        "PRIORITY-AND gates were analysed in order",
+    );
 }
 
 #[test]
-fn monte_carlo_tab_notes_a_priority_and() {
-    shows_the_note(Tab::MonteCarlo, "mc");
+fn monte_carlo_tab_notes_a_priority_and_in_order() {
+    shows_the_note(
+        Tab::MonteCarlo,
+        "mc",
+        "PRIORITY-AND gates were simulated in order",
+    );
 }

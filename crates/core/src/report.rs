@@ -50,7 +50,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use crate::analysis::{
-    CutSet, PRIORITY_AND_AS_AND, ProbabilityOptions, ProbabilityReport, XOR_EXCLUSIVE,
+    CutSet, PRIORITY_AND_ORDERED_MC, ProbabilityOptions, ProbabilityReport, XOR_EXCLUSIVE,
     XOR_EXCLUSIVE_MC,
 };
 use crate::model::{PrimaryEventDb, Tree};
@@ -440,8 +440,8 @@ pub fn probability_report_text(
         let _ = write!(out, "\n{XOR_EXCLUSIVE}\n");
     }
     // ftar only (#186): OpenFTA analyses a PRIORITY-AND as AND without comment.
-    if report.priority_and_as_and {
-        let _ = write!(out, "\n{PRIORITY_AND_AS_AND}\n");
+    if let Some(reading) = report.priority_and {
+        let _ = write!(out, "\n{}\n", reading.note());
     }
 
     out.push_str("\n\nPrimary Event Analysis:\n\n");
@@ -547,8 +547,8 @@ pub fn monte_carlo_report_text(
     if report.xor_exclusive {
         let _ = write!(out, "{XOR_EXCLUSIVE_MC}\n\n");
     }
-    if report.priority_and_as_and {
-        let _ = write!(out, "{PRIORITY_AND_AS_AND}\n\n");
+    if report.priority_and_ordered {
+        let _ = write!(out, "{PRIORITY_AND_ORDERED_MC}\n\n");
     }
 
     if report.system_failures == 0 {

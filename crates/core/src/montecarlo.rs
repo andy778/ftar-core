@@ -12,7 +12,11 @@
 //!
 //! The system fails when every event of some minimal cut set has failed; in a
 //! tree with a XOR gate, when its top event occurs with XOR as exclusive OR
-//! (#201), as cut sets read XOR as OR. Every
+//! (#201), as cut sets read XOR as OR. In a tree with a PRIORITY-AND gate
+//! each failed event also gets a failure time (see [`crate::sequence`]) and
+//! the gate occurs only when its inputs failed from left to right; the draw
+//! that decides a failure also gives its time, so the random stream of a tree
+//! without one is unchanged. Every
 //! distinct failure vector is recorded with its count (OpenFTA keeps them all:
 //! `MONTE_MAX_F` is 0 = unlimited). The PRNG is built in, so results are
 //! reproducible per seed (they cannot match the C `rand()` stream).
@@ -89,9 +93,10 @@ pub struct MonteCarloReport {
     /// OR (see [`crate::analysis::XOR_EXCLUSIVE_MC`]). `cut_set_hits` still
     /// read XOR as OR.
     pub xor_exclusive: bool,
-    /// True when the tree has a PRIORITY-AND gate, which was simulated as AND
-    /// (see [`crate::analysis::PRIORITY_AND_AS_AND`]).
-    pub priority_and_as_and: bool,
+    /// True when the tree has a PRIORITY-AND gate, which was simulated in
+    /// order (see [`crate::analysis::PRIORITY_AND_ORDERED_MC`]).
+    /// `cut_set_hits` still read it as AND.
+    pub priority_and_ordered: bool,
 }
 
 struct Rng(u64);
@@ -113,6 +118,57 @@ impl Rng {
         x ^= x >> 27;
         self.0 = x;
         (x.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 11) as f64 / (1u64 << 53) as f64
+    }
+}
+
+/// Failure time, in unit times, of an event with probability `p` at the unit
+/// time, from the draw `u < p` that failed it: given failure, `u` is uniform
+/// on `[0, p)`, and `ln(1 - u) / ln(1 - p)` has the event's exponential law
+/// on `[0, 1]`. A certain event has failed from the start.
+fn failure_time(u: f64, p: f64) -> f64 {
+    if p < 1.0 {
+        ((-u).ln_1p() / (-p).ln_1p()).max(0.0)
+    } else {
+        0.0
+    }
+}
+
+/// One trial's failures, and their times when `times` is not empty. With
+/// `first` (OpenFTA's `rand_disc`), the first failure is picked from those
+/// weights and only later events are drawn.
+fn draw(
+    rng: &mut Rng,
+    probs: &[f64],
+    first: Option<&[f64]>,
+    failed: &mut [bool],
+    times: &mut [f64],
+) {
+    let ordered = !times.is_empty();
+    let mut start = 0;
+    if let Some(rel) = first {
+        let u = rng.next_f64();
+        let mut acc = 0.0;
+        let mut pick = rel.len().saturating_sub(1);
+        for (i, r) in rel.iter().enumerate() {
+            acc += r;
+            if u < acc {
+                pick = i;
+                break;
+            }
+        }
+        failed[pick] = true;
+        if ordered {
+            // An extra draw for its time: only in trees with a PRIORITY-AND.
+            times[pick] = failure_time(rng.next_f64() * probs[pick], probs[pick]);
+        }
+        start = pick + 1;
+    }
+    for j in start..failed.len() {
+        let u = rng.next_f64();
+        failed[j] = u < probs[j];
+        if ordered && failed[j] {
+            times[j] = failure_time(u, probs[j]);
+        }
     }
 }
 
@@ -158,9 +214,11 @@ pub fn simulate(
         })
         .collect();
 
-    // Cut sets read XOR as OR: a tree with a XOR is evaluated as a whole.
+    // Cut sets read XOR as OR and PRIORITY-AND as AND: a tree with either is
+    // evaluated as a whole.
     let xor_exclusive = tree.has(EventType::Xor);
-    let exclusive = if xor_exclusive {
+    let ordered = tree.has(EventType::PriorityAnd);
+    let exclusive = if xor_exclusive || ordered {
         Some(crate::boolean::Expr::compile(tree, &ids)?)
     } else {
         None
@@ -172,6 +230,7 @@ pub fn simulate(
 
     let mut rng = Rng::seeded(opts.seed);
     let mut failed = vec![false; ids.len()];
+    let mut times = vec![f64::INFINITY; if ordered { ids.len() } else { 0 }];
     let mut event_failures = vec![0u64; ids.len()];
     let mut hits = vec![0u64; sets.len()];
     let mut modes: HashMap<Vec<usize>, u64> = HashMap::new();
@@ -183,25 +242,9 @@ pub fn simulate(
     let runnable = any > 0.0;
     for _ in 0..if runnable { opts.trials } else { 0 } {
         failed.fill(false);
-        let mut start = 0;
-        if first_failure {
-            // rand_disc: pick the first failure from `rel`
-            let u = rng.next_f64();
-            let mut acc = 0.0;
-            let mut pick = rel.len() - 1;
-            for (i, r) in rel.iter().enumerate() {
-                acc += r;
-                if u < acc {
-                    pick = i;
-                    break;
-                }
-            }
-            failed[pick] = true;
-            start = pick + 1;
-        }
-        for j in start..failed.len() {
-            failed[j] = rng.next_f64() < probs[j];
-        }
+        times.fill(f64::INFINITY);
+        let first = first_failure.then_some(rel.as_slice());
+        draw(&mut rng, probs.as_slice(), first, &mut failed, &mut times);
         let mut top = false;
         for (h, cs) in hits.iter_mut().zip(&indexed) {
             if cs.iter().all(|&e| failed[e]) {
@@ -210,7 +253,13 @@ pub fn simulate(
             }
         }
         if let Some(e) = &exclusive {
-            top = e.as_ref().is_some_and(|e| e.holds(&failed));
+            top = e.as_ref().is_some_and(|e| {
+                if ordered {
+                    e.since(&times).is_finite()
+                } else {
+                    e.holds(&failed)
+                }
+            });
         }
         if top {
             system_failures += 1;
@@ -246,14 +295,25 @@ pub fn simulate(
         cut_set_hits: sets.into_iter().zip(hits).collect(),
         modes,
         xor_exclusive,
-        priority_and_as_and: tree.has(EventType::PriorityAnd),
+        priority_and_ordered: ordered,
     })
 }
 
 #[cfg(test)]
 #[allow(clippy::float_cmp)]
 mod tests {
-    use super::first_failure_weights;
+    use super::{failure_time, first_failure_weights};
+
+    #[test]
+    fn failure_times_follow_the_events_law() {
+        // P(T <= x | failed) = (1 - (1 - p)^x) / p: the median of u in [0, p).
+        let p = 0.5;
+        let x = failure_time(0.25, p);
+        assert!(((1.0 - (1.0 - p).powf(x)) / p - 0.5).abs() < 1e-12, "{x}");
+        assert_eq!(failure_time(0.0, p), 0.0);
+        assert!((failure_time(0.5 - 1e-12, p) - 1.0).abs() < 1e-9);
+        assert_eq!(failure_time(0.3, 1.0), 0.0);
+    }
 
     #[test]
     fn first_failure_weights_sum_to_one_given_any_failure() {

@@ -1596,8 +1596,8 @@ impl App {
                     if r.xor_exclusive {
                         ui.label(ftar_core::analysis::XOR_EXCLUSIVE);
                     }
-                    if r.priority_and_as_and {
-                        ui.label(ftar_core::analysis::PRIORITY_AND_AS_AND);
+                    if let Some(reading) = r.priority_and {
+                        ui.label(reading.note());
                     }
                     ui.add_space(6.0);
                     ui.strong("Primary events");
@@ -1626,8 +1626,8 @@ impl App {
                     if r.xor_exclusive {
                         ui.label(ftar_core::analysis::XOR_EXCLUSIVE_MC);
                     }
-                    if r.priority_and_as_and {
-                        ui.label(ftar_core::analysis::PRIORITY_AND_AS_AND);
+                    if r.priority_and_ordered {
+                        ui.label(ftar_core::analysis::PRIORITY_AND_ORDERED_MC);
                     }
                     ui.add_space(6.0);
                     ui.strong(format!("Failure modes ({})", r.modes.len()));
