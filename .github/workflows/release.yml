@@ -112,6 +112,24 @@ jobs:
           cp "target/${{ matrix.target }}/release/ftar$ext" "target/${{ matrix.target }}/release/ftar-gui$ext" "$name/"
           cp LICENSE NOTICE README.md "$name/"
           cp -r docs "$name/docs"
+          # The icon outside Windows, where build.rs embeds it in the exe (#213).
+          case "${{ runner.os }}" in
+            macOS)
+              # ftar.app beside the plain binaries, so the GUI opens with a double click.
+              app="$name/ftar.app/Contents"
+              mkdir -p "$app/MacOS" "$app/Resources"
+              cp "target/${{ matrix.target }}/release/ftar-gui" "$app/MacOS/"
+              cp packaging/icons/ftar.icns "$app/Resources/"
+              version="${GITHUB_REF_NAME#v}"
+              sed "s|@VERSION@|${version//\//-}|g" packaging/macos/Info.plist > "$app/Info.plist"
+              plutil -lint "$app/Info.plist"
+              # Ad-hoc signature, so the bundle's seal matches its files.
+              codesign --force --sign - "$name/ftar.app"
+              ;;
+            Linux)
+              cp packaging/linux/ftar.desktop packaging/icons/ftar.png "$name/"
+              ;;
+          esac
           if [ "${{ matrix.archive }}" = "zip" ]; then
             7z a -tzip "$name.zip" "$name" > /dev/null
             echo "file=$name.zip" >> "$GITHUB_OUTPUT"
