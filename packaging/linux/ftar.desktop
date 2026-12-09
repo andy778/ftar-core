@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=ftar
+GenericName=Fault tree analysis
+Comment=Draw and analyse fault trees (a port of OpenFTA)
+Exec=ftar-gui %f
+Icon=ftar
+Terminal=false
+Categories=Science;Engineering;
+MimeType=application/x-openfta-tree;

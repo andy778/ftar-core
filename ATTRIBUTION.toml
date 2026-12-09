@@ -14,3 +14,18 @@ licence = "GPL-2.0-or-later"
 path = "apps/ftar-gui/assets/icon.png"
 origin = "AI-generated application icon (fault tree, warning sign, risk checklist), supplied by the maintainer for ftar (#211)"
 licence = "Free to use, contributed by the maintainer; distributed with ftar under GPL-2.0-or-later"
+
+[[asset]]
+path = "packaging/icons/ftar.ico"
+origin = "Generated from apps/ftar-gui/assets/icon.png by tools/icons/make_icons.py (#213)"
+licence = "Free to use, contributed by the maintainer; distributed with ftar under GPL-2.0-or-later"
+
+[[asset]]
+path = "packaging/icons/ftar.icns"
+origin = "Generated from apps/ftar-gui/assets/icon.png by tools/icons/make_icons.py (#213)"
+licence = "Free to use, contributed by the maintainer; distributed with ftar under GPL-2.0-or-later"
+
+[[asset]]
+path = "packaging/icons/ftar.png"
+origin = "Generated from apps/ftar-gui/assets/icon.png by tools/icons/make_icons.py (#213)"
+licence = "Free to use, contributed by the maintainer; distributed with ftar under GPL-2.0-or-later"
