@@ -27,6 +27,9 @@ exclude_re = [
     # open_with_default_app starts the browser. Under test-no-launch it returns at once, so its
     # mutants cannot be told apart, and `delete !` would make the test run open browser tabs.
     'apps/ftar-gui/.*open_with_default_app',
+    # run opens the native window and blocks until it closes, so no test can call it; the
+    # window's settings are in native_options, which is mutated and tested (#211).
+    'apps/ftar-gui/src/lib\.rs:.*replace run -> eframe::Result',
     # canvas_scrollbars mirrors the pan to the scroll offset and back. The two agree on every
     # frame except while a scrollbar is dragged (covered by the scrollbar tests), so these
     # comparisons cannot change the result.

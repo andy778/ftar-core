@@ -9,3 +9,8 @@ licence = "GPL-2.0-or-later"
 path = "docs/images/theatre.svg"
 origin = "Drawn by `ftar draw` from OpenFTA's example tree crates/core/tests/data/theatre.fta"
 licence = "GPL-2.0-or-later"
+
+[[asset]]
+path = "apps/ftar-gui/assets/icon.png"
+origin = "AI-generated application icon (fault tree, warning sign, risk checklist), supplied by the maintainer for ftar (#211)"
+licence = "Free to use, contributed by the maintainer; distributed with ftar under GPL-2.0-or-later"
