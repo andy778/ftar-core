@@ -1117,9 +1117,9 @@ fn analysis_probability_notes_a_xor_analysed_as_exclusive_or() {
     );
 }
 
-/// A PRIORITY-AND is analysed as AND, as in OpenFTA; both results say so (#186).
+/// A PRIORITY-AND is analysed in order, unlike OpenFTA; both results say so (#186).
 #[test]
-fn analysis_results_note_a_priority_and_analysed_as_and() {
+fn analysis_results_note_a_priority_and_analysed_in_order() {
     let dir = std::env::temp_dir().join(format!("ftar_auto_pand_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let ev = |id: &str| {
@@ -1141,25 +1141,35 @@ fn analysis_results_note_a_priority_and_analysed_as_and() {
         .call("analysis_montecarlo", &json!({ "trials": 1000 }))
         .unwrap();
     std::fs::remove_dir_all(&dir).ok();
-    assert_eq!(p["top"], 0.25);
+    // Equal events: one order in two.
     assert!(
-        p["priority_and_as_and"]
+        (p["top"].as_f64().unwrap() - 0.125).abs() < 1e-8,
+        "{}",
+        p["top"]
+    );
+    assert!(
+        p["priority_and"]
             .as_str()
             .unwrap()
-            .starts_with("PRIORITY-AND gates were analysed as AND")
+            .starts_with("PRIORITY-AND gates were analysed in order")
     );
-    assert_eq!(m["priority_and_as_and"], p["priority_and_as_and"]);
+    assert!(
+        m["priority_and"]
+            .as_str()
+            .unwrap()
+            .starts_with("PRIORITY-AND gates were simulated in order")
+    );
 
     let mut t = session();
     t.call("tree_open", &json!({ "path": "theatre.fta" }))
         .unwrap();
     assert_eq!(
-        t.call("analysis_probability", &json!({})).unwrap()["priority_and_as_and"],
+        t.call("analysis_probability", &json!({})).unwrap()["priority_and"],
         Value::Null
     );
     assert_eq!(
         t.call("analysis_montecarlo", &json!({ "trials": 1000 }))
-            .unwrap()["priority_and_as_and"],
+            .unwrap()["priority_and"],
         Value::Null
     );
 }
