@@ -7,7 +7,8 @@
 //!   "processing pointers" skip them),
 //! * AND / INHIBIT / PRIORITY-AND = conjunction, OR / XOR = disjunction for
 //!   the cut sets; for the top probability and Monte Carlo a XOR holds when
-//!   exactly one input does (#201),
+//!   exactly one input does (#201) and a PRIORITY-AND only when its inputs
+//!   fail from left to right ([`Oracle::ordered`] enumerates failure orders),
 //! * an analysed condition as first child of an OR/XOR must hold (it is ANDed
 //!   with the rest), a not-analysed condition as first child is ignored,
 //! * a transfer-in evaluates the head of the transferred tree.
@@ -20,7 +21,8 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 use ftar_core::analysis::{
-    CutSet, ProbabilityOptions, minimal_cut_sets, minimal_cut_sets_limited, probability_report,
+    CutSet, PriorityAndReading, ProbabilityOptions, minimal_cut_sets, minimal_cut_sets_limited,
+    probability_report,
 };
 use ftar_core::model::{EventType, Node};
 use ftar_core::montecarlo::{Method, MonteCarloOptions, simulate};
@@ -77,6 +79,8 @@ enum Proc {
         xor: bool,
     },
     And(Vec<Proc>),
+    /// PRIORITY-AND: AND in the truth table, inputs in order in [`since`].
+    InOrder(Vec<Proc>),
 }
 
 fn compile(n: &Node, res: Resolver) -> Proc {
@@ -104,7 +108,12 @@ fn compile(n: &Node, res: Resolver) -> Proc {
         And | Inhibit | PriorityAnd => {
             let ch = flatten(&n.children);
             let i = usize::from(ch[0].kind == ConditionNotAnalysed);
-            Proc::And(ch[i..].iter().map(|c| compile(c, res)).collect())
+            let kids = ch[i..].iter().map(|c| compile(c, res)).collect();
+            if n.kind == PriorityAnd {
+                Proc::InOrder(kids)
+            } else {
+                Proc::And(kids)
+            }
         }
         TransferIn => {
             let sub = res(&n.id);
@@ -126,9 +135,60 @@ fn eval(p: &Proc, val: &dyn Fn(&str) -> bool, exclusive: bool) -> bool {
             let body = if *xor && exclusive { n == 1 } else { n > 0 };
             cond.as_ref().is_none_or(|c| eval(c, val, exclusive)) && body
         }
-        Proc::And(kids) => kids.iter().all(|k| eval(k, val, exclusive)),
+        Proc::And(kids) | Proc::InOrder(kids) => kids.iter().all(|k| eval(k, val, exclusive)),
     }
 }
+
+/// With each event failed at `time(id)` (infinite: not failed), the time
+/// since which `p` holds, XOR exclusive; infinite when it does not hold. A
+/// PRIORITY-AND needs its inputs' times in non-decreasing order.
+fn since(p: &Proc, time: &dyn Fn(&str) -> f64) -> f64 {
+    match p {
+        Proc::Leaf(id) => time(id),
+        Proc::True => 0.0,
+        Proc::Or { cond, kids, xor } => {
+            let ts: Vec<f64> = kids.iter().map(|k| since(k, time)).collect();
+            let failed: Vec<f64> = ts.iter().copied().filter(|t| t.is_finite()).collect();
+            let body = if *xor {
+                if failed.len() == 1 {
+                    failed[0]
+                } else {
+                    f64::INFINITY
+                }
+            } else {
+                failed.iter().copied().fold(f64::INFINITY, f64::min)
+            };
+            let c = cond.as_ref().map_or(0.0, |c| since(c, time));
+            body.max(c)
+        }
+        Proc::And(kids) => kids.iter().map(|k| since(k, time)).fold(0.0, f64::max),
+        Proc::InOrder(kids) => {
+            let ts: Vec<f64> = kids.iter().map(|k| since(k, time)).collect();
+            if ts.iter().all(|t| t.is_finite()) && ts.windows(2).all(|w| w[0] <= w[1]) {
+                ts.last().copied().unwrap_or(0.0)
+            } else {
+                f64::INFINITY
+            }
+        }
+    }
+}
+
+fn has_order(p: &Proc) -> bool {
+    match p {
+        Proc::Leaf(_) | Proc::True => false,
+        Proc::InOrder(_) => true,
+        Proc::Or { cond, kids, .. } => {
+            cond.as_deref().is_some_and(has_order) || kids.iter().any(has_order)
+        }
+        Proc::And(kids) => kids.iter().any(has_order),
+    }
+}
+
+/// Top values checked against [`Oracle::ordered`], over all tests.
+static ORDERED_CHECKS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Most uncertain events [`Oracle::ordered`] enumerates the orders of.
+const MAX_ORDERED: usize = 7;
 
 fn collect_ids(n: &Node, res: Resolver, out: &mut BTreeSet<String>) {
     use EventType::*;
@@ -150,6 +210,9 @@ struct Oracle {
     truth: Vec<bool>,
     /// XOR as exclusive OR: the top event the probability and Monte Carlo give.
     exclusive: Vec<bool>,
+    top: Proc,
+    /// The tree has a PRIORITY-AND.
+    order: bool,
 }
 
 impl Oracle {
@@ -173,10 +236,112 @@ impl Oracle {
                 .collect()
         };
         let (truth, exclusive) = (table(false), table(true));
+        let order = has_order(&top);
         Oracle {
             ids,
             truth,
             exclusive,
+            top,
+            order,
+        }
+    }
+
+    /// With PRIORITY-AND in order: P(top) and, per event, P(top and event
+    /// failed); `None` past [`MAX_ORDERED`] uncertain events.
+    ///
+    /// Event `i` fails at an exponential time with rate `-ln(1 - p_i)` per
+    /// unit time; a certain event at time 0 (ties count as in order). Every
+    /// sequence of uncertain failures by the unit time is enumerated; its
+    /// probability (exactly these events failed, in this order) is the
+    /// probability of the matching path of a pure-birth Markov chain,
+    /// computed by uniformization: with `q` the total rate, `P = Σ_n
+    /// Poisson(n; q) a_n` where `a_n` is the chance that `n` uniformized steps
+    /// followed the path.
+    fn ordered(&self, probs: &[f64]) -> Option<(f64, Vec<f64>)> {
+        let n = self.ids.len();
+        let rate: Vec<f64> = probs.iter().map(|&p| -(-p).ln_1p()).collect();
+        let live: Vec<usize> = (0..n)
+            .filter(|&i| probs[i] > 0.0 && probs[i] < 1.0)
+            .collect();
+        if live.len() > MAX_ORDERED {
+            return None;
+        }
+        let q: f64 = live.iter().map(|&i| rate[i]).sum();
+        let steps = (q + 12.0 * q.sqrt() + 40.0).ceil() as usize;
+        // Poisson weights, in logs so that a large q does not underflow.
+        let mut w = Vec::with_capacity(steps + 1);
+        let mut lw = -q;
+        for k in 0..=steps {
+            if k > 0 {
+                lw += q.ln() - (k as f64).ln();
+            }
+            w.push(lw.exp());
+        }
+        let mut a = vec![0.0; steps + 1];
+        a[0] = 1.0;
+        let mut acc = Acc {
+            top: 0.0,
+            joint: vec![0.0; n],
+            total: 0.0,
+        };
+        self.walk(probs, &rate, &live, q, &w, &mut Vec::new(), &a, &mut acc);
+        assert!(
+            (acc.total - 1.0).abs() < 1e-9,
+            "ordered oracle: sequences sum to {}",
+            acc.total
+        );
+        Some((acc.top, acc.joint))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn walk(
+        &self,
+        probs: &[f64],
+        rate: &[f64],
+        live: &[usize],
+        q: f64,
+        w: &[f64],
+        seq: &mut Vec<usize>,
+        a: &[f64],
+        acc: &mut Acc,
+    ) {
+        let p: f64 = w.iter().zip(a).map(|(w, a)| w * a).sum();
+        acc.total += p;
+        let time = |id: &str| {
+            let i = self.ids.iter().position(|x| x == id).unwrap();
+            if probs[i] >= 1.0 {
+                0.0
+            } else {
+                seq.iter()
+                    .position(|&j| j == i)
+                    .map_or(f64::INFINITY, |r| (r + 1) as f64)
+            }
+        };
+        if since(&self.top, &time).is_finite() {
+            acc.top += p;
+            for (i, j) in acc.joint.iter_mut().enumerate() {
+                if probs[i] >= 1.0 || seq.contains(&i) {
+                    *j += p;
+                }
+            }
+        }
+        for &e in live {
+            if seq.contains(&e) {
+                continue;
+            }
+            // Rate still to fail once `e` has: stay with 1 - rest / q.
+            let rest: f64 = live
+                .iter()
+                .filter(|&&i| i != e && !seq.contains(&i))
+                .map(|&i| rate[i])
+                .sum();
+            let mut b = vec![0.0; a.len()];
+            for k in 1..a.len() {
+                b[k] = b[k - 1] * (1.0 - rest / q) + a[k - 1] * rate[e] / q;
+            }
+            seq.push(e);
+            self.walk(probs, rate, live, q, w, seq, &b, acc);
+            seq.pop();
         }
     }
 
@@ -240,8 +405,12 @@ fn eff(p: &ProbMap, id: &str, t: f64) -> f64 {
 }
 
 fn close(a: f64, b: f64, what: &str, label: &str) {
+    close_to(a, b, 1e-9, what, label);
+}
+
+fn close_to(a: f64, b: f64, rel: f64, what: &str, label: &str) {
     assert!(
-        (a - b).abs() <= 1e-12 + 1e-9 * a.abs().max(b.abs()),
+        (a - b).abs() <= 1e-12 + rel * a.abs().max(b.abs()),
         "{label}: {what}: {a} vs {b}"
     );
 }
@@ -282,7 +451,9 @@ fn check(
     // With a XOR, `top` is the exclusive value of the whole tree, whatever the
     // order limit; the terms and importances still expand the cut sets (#201).
     let xor = proj.tree.has(EventType::Xor);
-    let exclusive = o.prob(&p, |m| o.exclusive[m]);
+    // With a PRIORITY-AND in order, `top` is the ordered value of the whole
+    // tree; the integration is good to about 1e-7 of it, less on steep rates.
+    let ordered = if o.order { o.ordered(&p) } else { None };
     let mut checked = 0;
     for lim in [usize::MAX, 1, 2, 3] {
         let sets: Vec<CutSet> = want.iter().filter(|c| c.len() <= lim).cloned().collect();
@@ -301,11 +472,11 @@ fn check(
         assert!(r.exact, "{label}: report not exact");
         let expanded = r.partial_sums.last().copied().unwrap_or(0.0);
         close(expanded, exact, &format!("expansion (order {lim})"), label);
-        let top = if xor { exclusive } else { exact };
-        close(r.top, top, &format!("top (order {lim})"), label);
+        let (top, in_order) = check_top(label, lim, &r, &o, &p, ordered.as_ref(), xor, exact);
+        let loose = in_order;
         if xor {
             assert!(r.xor_exclusive, "{label}: XOR note");
-        } else if lim == usize::MAX {
+        } else if lim == usize::MAX && !in_order {
             // the function itself, not only its cut-set expansion
             close(
                 r.top,
@@ -362,12 +533,13 @@ fn check(
             };
             // A subnormal top (products like 1e-300 * 1e-12 * ...) is 0 or a few
             // ulps depending on summation order, so a ratio of it means nothing.
-            if top < f64::MIN_POSITIVE {
+            if top < f64::MIN_POSITIVE || (loose && ordered.is_none()) {
                 continue;
             }
-            close(
+            close_to(
                 e.importance_pct,
                 pct,
+                if loose { 1e-5 } else { 1e-9 },
                 &format!("importance of {}", e.id),
                 label,
             );
@@ -382,12 +554,68 @@ fn check(
     want.len()
 }
 
+/// The top value `r` must have, compared with it: the ordered value with a
+/// PRIORITY-AND read in order, else the exclusive (XOR) or cut-set value.
+/// Returns it and whether it was read in order.
+#[allow(clippy::too_many_arguments)]
+fn check_top(
+    label: &str,
+    lim: usize,
+    r: &ftar_core::analysis::ProbabilityReport,
+    o: &Oracle,
+    p: &[f64],
+    ordered: Option<&(f64, Vec<f64>)>,
+    xor: bool,
+    exact: f64,
+) -> (f64, bool) {
+    assert_eq!(
+        r.priority_and.is_some(),
+        o.order,
+        "{label}: PRIORITY-AND note"
+    );
+    let exclusive = || o.prob(p, |m| o.exclusive[m]);
+    if r.priority_and != Some(PriorityAndReading::Ordered) {
+        let top = if xor { exclusive() } else { exact };
+        close(r.top, top, &format!("top (order {lim})"), label);
+        return (top, false);
+    }
+    // The whole tree in order, whatever the order limit.
+    match ordered {
+        Some((v, _)) => {
+            ORDERED_CHECKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            close_to(
+                r.top,
+                *v,
+                1e-5,
+                &format!("ordered top (order {lim})"),
+                label,
+            );
+            (*v, true)
+        }
+        None => {
+            // Too many events for the oracle: without a XOR, the order only
+            // takes cases away from the AND.
+            let and = o.prob(p, |m| o.truth[m]);
+            if !xor {
+                assert!(r.top <= and + 1e-12, "{label}: ordered top above AND");
+            }
+            (r.top, true)
+        }
+    }
+}
+
 /// Probability that all events of cut set `c` fail.
 fn cs_prob(o: &Oracle, p: &[f64], c: usize) -> f64 {
     (0..o.ids.len())
         .filter(|i| c >> i & 1 == 1)
         .map(|i| p[i])
         .product()
+}
+
+struct Acc {
+    top: f64,
+    joint: Vec<f64>,
+    total: f64,
 }
 
 // ------------------------------------------------------- random generation
@@ -406,17 +634,28 @@ struct Gen<'a> {
     rng: &'a mut Prng,
     events: Vec<(String, EventType)>,
     conds: Vec<String>,
+    /// Mostly PRIORITY-AND gates, small, events mostly taken in turn so
+    /// that gate inputs seldom share one.
+    ordered: bool,
+    next: usize,
 }
 
 impl Gen<'_> {
     fn event(&mut self) -> Node {
-        let (id, k) = self.events[self.rng.below(self.events.len())].clone();
+        let i = if self.ordered && !self.rng.chance(15) {
+            self.next += 1;
+            self.next % self.events.len()
+        } else {
+            self.rng.below(self.events.len())
+        };
+        let (id, k) = self.events[i].clone();
         node(k, &id, vec![])
     }
 
     fn child(&mut self, depth: u32, targets: &[usize]) -> Node {
         let r = self.rng.below(100);
-        if r < 50 || depth >= 3 {
+        let (leaf, deep) = if self.ordered { (65, 2) } else { (50, 3) };
+        if r < leaf || depth >= deep {
             self.event()
         } else if r < 85 || targets.is_empty() {
             let g = self.gate(depth + 1, targets);
@@ -429,7 +668,11 @@ impl Gen<'_> {
 
     fn gate(&mut self, depth: u32, targets: &[usize]) -> Node {
         use EventType::*;
-        let kind = [And, Or, Xor, Inhibit, PriorityAnd, Or, And][self.rng.below(7)];
+        let kind = if self.ordered {
+            [PriorityAnd, Or, PriorityAnd, And, Xor, Inhibit, PriorityAnd][self.rng.below(7)]
+        } else {
+            [And, Or, Xor, Inhibit, PriorityAnd, Or, And][self.rng.below(7)]
+        };
         let mut kids = Vec::new();
         if matches!(kind, Or | Xor) && self.rng.chance(25) {
             let c = self.conds[self.rng.below(self.conds.len())].clone();
@@ -440,7 +683,7 @@ impl Gen<'_> {
         } else if self.rng.chance(15) {
             kids.push(node(ConditionNotAnalysed, "n0", vec![]));
         }
-        for _ in 0..2 + self.rng.below(3) {
+        for _ in 0..2 + self.rng.below(if self.ordered { 2 } else { 3 }) {
             kids.push(self.child(depth, targets));
         }
         node(kind, "", kids)
@@ -506,9 +749,17 @@ const EDGE_RATES: [f64; 4] = [0.0, 1e-300, 1e-12, 1e3];
 
 /// `edge`: one to four events, many with an edge probability from `EDGE_PROBS`.
 fn random_case_with(seed: u64, name: &str, edge: bool) -> Case {
+    random_case_mode(seed, name, edge, false)
+}
+
+/// `ordered`: two to five events and mostly PRIORITY-AND gates, small enough
+/// for [`Oracle::ordered`].
+fn random_case_mode(seed: u64, name: &str, edge: bool, ordered: bool) -> Case {
     let mut rng = Prng(seed);
     let nev = if edge {
         1 + rng.below(4)
+    } else if ordered {
+        3 + rng.below(4)
     } else {
         4 + rng.below(6)
     };
@@ -556,6 +807,8 @@ fn random_case_with(seed: u64, name: &str, edge: bool) -> Case {
         rng: &mut rng,
         events,
         conds,
+        ordered,
+        next: 0,
     };
     let nsubs = g.rng.below(3);
     let mut subs: Vec<Option<Node>> = vec![None; nsubs];
@@ -624,10 +877,44 @@ fn random_trees_match_truth_table() {
     );
 }
 
+/// Small trees full of PRIORITY-AND gates: the ordered top value against the
+/// enumeration of failure orders, and the fallback to AND when inputs share
+/// events.
+#[test]
+fn random_ordered_trees_match_the_order_oracle() {
+    let mut fallback = 0;
+    for seed in 0..300u64 {
+        let c = random_case_mode(0x0BDE_0000 + seed, &format!("ord_{seed}"), false, true);
+        let proj = Project::load(c.dir.join("main.fta")).unwrap();
+        let res = |n: &str| -> Node {
+            let k: usize = n
+                .trim_start_matches("sub")
+                .trim_end_matches(".fta")
+                .parse()
+                .unwrap();
+            c.subs[k].clone()
+        };
+        let label = format!("ordered seed {seed} ({})", c.dir.display());
+        let o = Oracle::new(&c.main, &res);
+        if o.truth.iter().any(|&b| b) {
+            check(&label, &proj, &c.main, &res, &c.probs, c.unit_time);
+            let r =
+                probability_report(&proj.tree, &proj.db, &ProbabilityOptions::default()).unwrap();
+            fallback += usize::from(matches!(r.priority_and, Some(PriorityAndReading::AsAnd(_))));
+        }
+        let _ = std::fs::remove_dir_all(&c.dir);
+    }
+    // Other tests only add to the count.
+    let ordered = ORDERED_CHECKS.load(std::sync::atomic::Ordering::Relaxed);
+    assert!(ordered > 250, "only {ordered} ordered values checked");
+    assert!(fallback > 20, "only {fallback} trees fell back to AND");
+}
+
 #[test]
 fn random_trees_monte_carlo_agrees_with_truth_table() {
     let mut compared = 0;
-    for seed in 0..12u64 {
+    let mut compared_ordered = 0;
+    for seed in 0..24u64 {
         let c = random_case(0xB10C_0000 + seed, &format!("mc_{seed}"));
         let proj = Project::load(c.dir.join("main.fta")).unwrap();
         let res = |n: &str| -> Node {
@@ -644,10 +931,22 @@ fn random_trees_monte_carlo_agrees_with_truth_table() {
             .iter()
             .map(|id| eff(&c.probs, id, c.unit_time))
             .collect();
-        let exact = o.prob(&p, |m| o.exclusive[m]);
+        // Monte Carlo always simulates a PRIORITY-AND in order.
+        let ordered = if o.order {
+            match o.ordered(&p) {
+                Some(v) => Some(v),
+                None => continue,
+            }
+        } else {
+            None
+        };
+        let exact = ordered
+            .as_ref()
+            .map_or_else(|| o.prob(&p, |m| o.exclusive[m]), |(v, _)| *v);
         if exact < 0.02 {
             continue;
         }
+        compared_ordered += usize::from(ordered.is_some());
         let trials = 200_000;
         for method in [Method::FirstFailure, Method::Direct] {
             let opts = MonteCarloOptions {
@@ -672,7 +971,10 @@ fn random_trees_monte_carlo_agrees_with_truth_table() {
             // event_failures / trials estimates P(top and event failed)
             for (id, n) in &r.event_failures {
                 let i = o.ids.iter().position(|x| x == id).unwrap();
-                let joint = o.prob(&p, |m| o.exclusive[m] && m >> i & 1 == 1);
+                let joint = ordered.as_ref().map_or_else(
+                    || o.prob(&p, |m| o.exclusive[m] && m >> i & 1 == 1),
+                    |(_, j)| j[i],
+                );
                 let est = r.bas_prob * *n as f64 / trials as f64;
                 let tol = 6.0 * (joint * (1.0 - joint) / trials as f64).sqrt() + 1e-4;
                 assert!(
@@ -685,6 +987,10 @@ fn random_trees_monte_carlo_agrees_with_truth_table() {
         let _ = std::fs::remove_dir_all(&c.dir);
     }
     assert!(compared >= 5, "only {compared} trees compared");
+    assert!(
+        compared_ordered >= 1,
+        "no tree with a PRIORITY-AND compared"
+    );
 }
 
 /// Small trees with probabilities at the edges (0, 1, 1e-300, ...): every

@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use crate::error::{Error, Result};
 use crate::model::{EventType, Node, PrimaryEventDb, Tree};
+pub use crate::sequence::Unordered;
 
 /// A cut set: a set of primary event ids that together cause the top event.
 ///
@@ -677,11 +678,53 @@ impl TermsStopped {
     }
 }
 
-/// The note a probability or Monte Carlo result carries when its tree has a
-/// PRIORITY-AND gate ([`ProbabilityReport::priority_and_as_and`]).
+/// The note a probability result carries when it analysed its PRIORITY-AND
+/// gates in order ([`PriorityAndReading::Ordered`]).
+pub const PRIORITY_AND_ORDERED: &str = "PRIORITY-AND gates were analysed in order: a gate \
+     occurs only when its inputs fail from left to right. Each primary event fails at the \
+     constant rate that gives its probability at the unit time (a failure-rate event at its own \
+     rate), and the value integrates over the failure times. OpenFTA reads PRIORITY-AND as AND, \
+     and so do the cut sets, the terms and the importances.";
+
+/// The note a probability result carries when its PRIORITY-AND gates' inputs
+/// share events ([`PriorityAndReading::AsAnd`] with [`Unordered::Dependent`]).
 pub const PRIORITY_AND_AS_AND: &str = "PRIORITY-AND gates were analysed as AND, as in OpenFTA: \
-     the value counts the inputs failing in any order, so it overstates a gate that needs them \
-     in sequence.";
+     their inputs share primary events (with each other or the rest of the tree) or hold a XOR \
+     gate, which the ordered calculation cannot take. The value counts the inputs failing in \
+     any order; Monte Carlo simulates the order.";
+
+/// The note a probability result carries when its PRIORITY-AND gates were
+/// too much work to analyse in order ([`Unordered::TooLarge`]).
+pub const PRIORITY_AND_TOO_LARGE: &str = "PRIORITY-AND gates were analysed as AND, as in \
+     OpenFTA: the ordered calculation would take too long for this tree. The value counts the \
+     inputs failing in any order; Monte Carlo simulates the order.";
+
+/// The note a Monte Carlo result carries when its tree has a PRIORITY-AND
+/// gate ([`crate::montecarlo::MonteCarloReport::priority_and_ordered`]).
+pub const PRIORITY_AND_ORDERED_MC: &str = "PRIORITY-AND gates were simulated in order: a gate \
+     occurs only when its inputs fail from left to right. Each primary event fails at the \
+     constant rate that gives its probability at the unit time (a failure-rate event at its own \
+     rate). OpenFTA reads PRIORITY-AND as AND, and so do the cut-set counts.";
+
+/// How a probability result read the tree's PRIORITY-AND gates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PriorityAndReading {
+    /// In order ([`crate::sequence`]): `top` is exact for the whole tree.
+    Ordered,
+    /// As AND, as OpenFTA does, because the ordered calculation could not run.
+    AsAnd(Unordered),
+}
+
+impl PriorityAndReading {
+    /// The note to show with the result.
+    pub fn note(self) -> &'static str {
+        match self {
+            PriorityAndReading::Ordered => PRIORITY_AND_ORDERED,
+            PriorityAndReading::AsAnd(Unordered::Dependent) => PRIORITY_AND_AS_AND,
+            PriorityAndReading::AsAnd(Unordered::TooLarge) => PRIORITY_AND_TOO_LARGE,
+        }
+    }
+}
 
 /// The note a probability result carries when its tree has a XOR gate
 /// ([`ProbabilityReport::xor_exclusive`]).
@@ -755,9 +798,9 @@ pub struct ProbabilityReport {
     /// tree, and `exact` is true; the cut sets, `terms`, `partial_sums` and
     /// `events` still read XOR as OR, as OpenFTA does (#201).
     pub xor_exclusive: bool,
-    /// True when the tree has a PRIORITY-AND gate, which was analysed as AND
-    /// (see [`PRIORITY_AND_AS_AND`]).
-    pub priority_and_as_and: bool,
+    /// `Some` when the tree has a PRIORITY-AND gate: how it was read.
+    /// [`PriorityAndReading::note`] says so.
+    pub priority_and: Option<PriorityAndReading>,
     pub events: Vec<EventImportance>,
 }
 
@@ -835,6 +878,8 @@ pub fn probability_report(
         exact = true;
     }
 
+    let priority_and = ordered_top(tree, &ids, &probs, &mut top, &mut exact)?;
+
     // One pass over the cut sets, not one per event (#180). Each event still
     // adds its cut sets' probabilities in cut set order, so the sums are the
     // same as before.
@@ -865,13 +910,40 @@ pub fn probability_report(
         stopped,
         order_limited: order_limited.then_some(opts.max_order),
         xor_exclusive,
-        priority_and_as_and: tree.has(EventType::PriorityAnd),
+        priority_and,
         cut_sets,
         terms,
         partial_sums,
         top,
         events,
     })
+}
+
+/// For a tree with a PRIORITY-AND: its exact value in order into `top` when
+/// the gates' inputs are independent, and how the gates were read.
+fn ordered_top(
+    tree: &Tree,
+    ids: &[String],
+    probs: &[f64],
+    top: &mut f64,
+    exact: &mut bool,
+) -> Result<Option<PriorityAndReading>> {
+    if !tree.has(EventType::PriorityAnd) {
+        return Ok(None);
+    }
+    let Some(e) = crate::boolean::Expr::compile(tree, ids)? else {
+        return Ok(Some(PriorityAndReading::Ordered));
+    };
+    Ok(Some(
+        match crate::sequence::ordered_probability(&e, probs)? {
+            Ok(p) => {
+                *top = p;
+                *exact = true;
+                PriorityAndReading::Ordered
+            }
+            Err(why) => PriorityAndReading::AsAnd(why),
+        },
+    ))
 }
 
 /// Σ over all `k`-combinations (from index `start`) of P(union of the chosen cut sets).
