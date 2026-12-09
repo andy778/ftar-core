@@ -19,6 +19,10 @@ eframe = "0.38"
 rfd = "0.18"
 jiff = "1"
 
+[build-dependencies]
+# Embeds packaging/icons/ftar.ico in ftar-gui.exe; build.rs only uses it for Windows targets.
+winresource = "0.1"
+
 [features]
 # Only for this crate's own tests (see the dev-dependency below and src/desktop.rs): file dialogs
 # answer "cancelled" and nothing is launched, so no test can open a dialog or a browser tab.
