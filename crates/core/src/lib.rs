@@ -6,6 +6,7 @@
 //! * [`analysis`] – minimal cut sets, exact top-event probability, importance
 //! * [`boolean`]  – the tree as a Boolean function: exact value with XOR as exclusive OR
 //! * [`montecarlo`] – Monte Carlo simulation
+//! * [`sequence`] – PRIORITY-AND gates with their order (exact value)
 //! * [`text`]     – the plain-text tree format (`.ftt`, PFTA-compatible), tree and database in one file
 //! * [`quant`]    – time-dependent quantification with uncertainty (PFTA's analysis)
 
@@ -21,6 +22,7 @@ pub mod project;
 pub mod quant;
 pub mod report;
 pub mod report_files;
+pub mod sequence;
 pub mod text;
 pub mod write;
 

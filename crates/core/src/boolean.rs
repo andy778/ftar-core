@@ -7,7 +7,9 @@
 //! handles events shared between the inputs of a XOR.
 //!
 //! Gate semantics follow the cut-set engine (`analysis::eval`), except XOR:
-//! * AND / INHIBIT / PRIORITY-AND → all inputs;
+//! * AND / INHIBIT → all inputs; PRIORITY-AND → all inputs, and
+//!   [`Expr::InOrder`] keeps their order for [`Expr::since`] and
+//!   [`crate::sequence`] (the static functions read it as AND);
 //! * OR / intermediate → any input; XOR → exactly one input;
 //! * an analysed condition as first child of an OR/XOR is ANDed with the
 //!   result, a not-analysed one is ignored; so are transfer-out events;
@@ -29,6 +31,9 @@ pub enum Expr {
     Or(Vec<Expr>),
     /// True when exactly one input is.
     ExactlyOne(Vec<Expr>),
+    /// PRIORITY-AND: every input, failing from left to right. [`Expr::holds`]
+    /// and [`Expr::probability`] know no times and read it as AND.
+    InOrder(Vec<Expr>),
 }
 
 impl Expr {
@@ -47,7 +52,7 @@ impl Expr {
     pub fn holds(&self, failed: &[bool]) -> bool {
         match self {
             Expr::Event(i) => failed.get(*i).copied().unwrap_or(false),
-            Expr::And(xs) => xs.iter().all(|x| x.holds(failed)),
+            Expr::And(xs) | Expr::InOrder(xs) => xs.iter().all(|x| x.holds(failed)),
             Expr::Or(xs) => xs.iter().any(|x| x.holds(failed)),
             Expr::ExactlyOne(xs) => {
                 let mut seen = false;
@@ -67,9 +72,72 @@ impl Expr {
     /// Exact probability that the expression holds, with independent events
     /// failing with `probs[i]`.
     pub fn probability(&self, probs: &[f64]) -> Result<f64> {
-        let mut bdd = Bdd::new(order(self, probs.len()));
+        let d = self.diagram(probs.len())?;
+        Ok(d.probability(probs))
+    }
+
+    /// The decision diagram of the expression over `events` events, to
+    /// evaluate for many sets of probabilities.
+    pub(crate) fn diagram(&self, events: usize) -> Result<Diagram> {
+        let mut bdd = Bdd::new(order(self, events));
         let root = bdd.build(self)?;
-        Ok(bdd.probability(root, probs))
+        Ok(Diagram { bdd, root })
+    }
+
+    /// With each event failed at `times[i]` (infinite: not failed), the time
+    /// since which the expression has held without a break; infinite when it
+    /// does not hold. Only the order of the times matters. An `InOrder` holds
+    /// when every input does and their times do not decrease from left to
+    /// right (equal times count as in order); it holds since its last input.
+    pub fn since(&self, times: &[f64]) -> f64 {
+        match self {
+            Expr::Event(i) => times.get(*i).copied().unwrap_or(f64::INFINITY),
+            Expr::And(xs) => xs.iter().map(|x| x.since(times)).fold(0.0, f64::max),
+            Expr::Or(xs) => xs
+                .iter()
+                .map(|x| x.since(times))
+                .fold(f64::INFINITY, f64::min),
+            Expr::ExactlyOne(xs) => {
+                let mut one = f64::INFINITY;
+                for t in xs.iter().map(|x| x.since(times)) {
+                    if t.is_finite() {
+                        if one.is_finite() {
+                            return f64::INFINITY;
+                        }
+                        one = t;
+                    }
+                }
+                one
+            }
+            Expr::InOrder(xs) => {
+                let mut last = 0.0f64;
+                for t in xs.iter().map(|x| x.since(times)) {
+                    // An input that has not failed has an infinite time.
+                    if !t.is_finite() || t < last {
+                        return f64::INFINITY;
+                    }
+                    last = t;
+                }
+                last
+            }
+        }
+    }
+}
+
+/// A compiled [`Expr`]: its probability for any event probabilities.
+pub(crate) struct Diagram {
+    bdd: Bdd,
+    root: u32,
+}
+
+impl Diagram {
+    pub(crate) fn probability(&self, probs: &[f64]) -> f64 {
+        self.bdd.probability(self.root, probs)
+    }
+
+    /// Decision diagram nodes, a measure of the work of one evaluation.
+    pub(crate) fn size(&self) -> usize {
+        self.bdd.nodes.len()
     }
 }
 
@@ -115,7 +183,13 @@ fn compile(n: &Node, pos: &HashMap<&str, usize>) -> Result<Option<Expr>> {
             for c in &n.children {
                 xs.extend(compile(c, pos)?);
             }
-            Ok((!xs.is_empty()).then_some(Expr::And(xs)))
+            Ok((!xs.is_empty()).then(|| {
+                if n.kind == PriorityAnd {
+                    Expr::InOrder(xs)
+                } else {
+                    Expr::And(xs)
+                }
+            }))
         }
     }
 }
@@ -133,7 +207,7 @@ fn order(expr: &Expr, n: usize) -> Vec<u32> {
                     *next += 1;
                 }
             }
-            Expr::And(xs) | Expr::Or(xs) | Expr::ExactlyOne(xs) => {
+            Expr::And(xs) | Expr::Or(xs) | Expr::ExactlyOne(xs) | Expr::InOrder(xs) => {
                 for x in xs {
                     walk(x, level, next);
                 }
@@ -250,7 +324,7 @@ impl Bdd {
                     .ok_or_else(|| Error::Parse(format!("event index {i} out of range")))?;
                 self.mk(l, F, T)
             }
-            Expr::And(xs) => {
+            Expr::And(xs) | Expr::InOrder(xs) => {
                 let mut acc = T;
                 for x in xs {
                     let b = self.build(x)?;

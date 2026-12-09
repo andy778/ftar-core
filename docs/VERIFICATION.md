@@ -27,7 +27,8 @@ The oracle evaluates the boolean function of the fault tree by truth table over 
 It mirrors `eval_tree` (`treeUtil.c:1828-1895`) on the "process tree" built by
 `generate_processing_pointers` (`item.c:190-233`): intermediate events and transfer-outs are transparent,
 AND/INHIBIT/PRIORITY-AND are conjunctions, OR/XOR disjunctions (a second table reads XOR as exactly one input, for the
-top probability and Monte Carlo of trees with a XOR, item 27), an analysed condition as first child of an OR/XOR
+top probability and Monte Carlo of trees with a XOR, item 27; a third evaluation enumerates failure orders for
+PRIORITY-AND, item 28), an analysed condition as first child of an OR/XOR
 must hold, a not-analysed first child is ignored, a transfer-in evaluates the head of the transferred tree.
 From the truth table it derives and compares with the library:
 
@@ -116,7 +117,7 @@ trees in SCRAM have no expected values in its tests.
 | Item | C | Rust |
 |---|---|---|
 | XOR cut sets as OR (the top probability and Monte Carlo use a true exclusive OR, item 27) | `CutSetsByAlgebraicMethod.c:104-105` | `analysis.rs` `Or \| Xor` |
-| INHIBIT and PRIORITY_AND are plain AND | `…Algebraic…c:154-156` | `And \| Inhibit \| PriorityAnd` |
+| INHIBIT and PRIORITY_AND are plain AND (PRIORITY-AND only for cut sets: top probability and Monte Carlo keep the order, item 28) | `…Algebraic…c:154-156` | `And \| Inhibit \| PriorityAnd` |
 | Analysed condition first in OR/XOR is ANDed with the OR of the rest; not-analysed first child ignored | `…c:113-125, 144-150` | `analysis.rs` Or branch |
 | In AND, a not-analysed first child is skipped; NULL children skipped | `…c:162-181` | `None` results skipped |
 | Transfer-out contributes nothing, transfer-in is the transferred tree | `…c:185-192`, `item.c:214-216` | `strip_transfer_out`, `inline_transfers` |
@@ -282,6 +283,24 @@ trees in SCRAM have no expected values in its tests.
     the truth-table oracle in `verify.rs` (exclusive table for top and Monte Carlo), `analysis_probability_notes_a_xor_analysed_as_exclusive_or`,
     `probability_tab_notes_a_xor_analysed_as_exclusive_or`, `monte_carlo_tab_notes_a_xor_simulated_as_exclusive_or`.
 
+28. **PRIORITY-AND in order** (issue #209, reported by a tester): a PRIORITY-AND of events at 0.1 and 0.5 gave the AND's
+    0.05 in either input order; the gate occurs only when its inputs fail from left to right, which gives 0.02257 and
+    0.02743. ftar departs from OpenFTA here, as for XOR (item 27). Order needs times: each primary event fails at the
+    constant rate that gives its probability at the unit time (a failure-rate event at its own rate); events are
+    independent and not repaired, the assumptions of Yuge & Yanagi (RESS 93(11), 2008). Equal times (certain events, at
+    time 0) count as in order. Monte Carlo draws a failure time with each failure (from the same random number, so trees
+    without a PRIORITY-AND keep their random stream) and evaluates the tree on every run (`Expr::since`). The probability
+    analysis (`crate::sequence`) integrates over the inputs' failure-time distributions (trapezoid rule, 4096 steps,
+    relative error about 1e-8 on smooth rates); it needs every gate's inputs to share no event with each other or the rest
+    of the tree and to hold no XOR, and otherwise falls back to AND and says so (`PRIORITY_AND_AS_AND`). Cut sets, terms,
+    importances and the time analysis still read PRIORITY-AND as AND. The results say which reading they used
+    (`PriorityAndReading`, `PRIORITY_AND_ORDERED`, `PRIORITY_AND_ORDERED_MC`; `priority_and` in the MCP tools, which
+    replaces `priority_and_as_and` from #186). Tests: `sequence.rs` (closed form for two inputs, `1/n!` for equal events),
+    `crates/core/tests/priority_and_note.rs` (the reported case, Monte Carlo against the analysis), and in `verify.rs` an
+    independent order oracle: every sequence of failures of up to 7 uncertain events, each with the probability of its
+    path in a pure-birth Markov chain (uniformization), against the top value of random trees full of PRIORITY-AND
+    gates (`random_ordered_trees_match_the_order_oracle`) and against Monte Carlo.
+
 ### Notes on the C snapshot
 
 * `generate_processing_pointers` (`item.c:190-233`) only links `process_sibling` for gates through the intermediate-event branch
@@ -296,3 +315,5 @@ trees in SCRAM have no expected values in its tests.
 2. Treat order 0 as unlimited (item 3); decide on missing-event policy (item 4).
 3. Split cut-set order from probability order if byte-compatible reports are required (item 5).
 4. ~~Compare reports with a native OpenFTA build~~ (done: `tests/openfta_reports.rs`, #12).
+5. PRIORITY-AND with shared input events in the probability analysis: minimal ordered cut sets and inclusion-exclusion
+   (Yuge & Yanagi 2008), where it now falls back to AND (item 28); Monte Carlo already handles them.
