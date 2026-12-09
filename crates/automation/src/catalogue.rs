@@ -177,7 +177,7 @@ fn analysis_tools() -> Vec<ToolInfo> {
         ),
         tool(
             "analysis_probability",
-            "Cut-set probabilities, top-event probability (inclusion-exclusion with bounds) and event importance. On large trees it stops adding terms after about a second of work; `stopped` then says why, and `top` is the last bound, not exact. When `max_order` left out cut sets, `order_limited` says so and `top` is a lower bound for the tree. XOR gates are analysed as exclusive OR (exactly one input), unlike OpenFTA: `top` is then exact for the whole tree, while cut sets, terms and importances still read XOR as OR; `xor_exclusive` then carries a note saying so. PRIORITY-AND gates are analysed as AND; `priority_and_as_and` then says so.",
+            "Cut-set probabilities, top-event probability (inclusion-exclusion with bounds) and event importance. On large trees it stops adding terms after about a second of work; `stopped` then says why, and `top` is the last bound, not exact. When `max_order` left out cut sets, `order_limited` says so and `top` is a lower bound for the tree. XOR gates are analysed as exclusive OR (exactly one input), unlike OpenFTA: `top` is then exact for the whole tree, while cut sets, terms and importances still read XOR as OR; `xor_exclusive` then carries a note saying so. PRIORITY-AND gates are analysed in order (inputs failing from left to right, each event at the constant rate that gives its probability at `unit_time`), unlike OpenFTA: `top` is then exact for the whole tree, while cut sets, terms and importances still read PRIORITY-AND as AND; when a gate's inputs share events or hold a XOR it falls back to AND. `priority_and` carries a note saying which.",
             obj(
                 json!({ "doc": doc, "max_order": order, "terms": {"type":"integer","minimum":1}, "unit_time": unit }),
                 &[],
@@ -185,7 +185,7 @@ fn analysis_tools() -> Vec<ToolInfo> {
         ),
         tool(
             "analysis_montecarlo",
-            "Monte Carlo simulation; deterministic for a given seed. XOR gates are simulated as exclusive OR (exactly one input), unlike OpenFTA; `xor_exclusive` then carries a note saying so. PRIORITY-AND gates are analysed as AND; `priority_and_as_and` then says so.",
+            "Monte Carlo simulation; deterministic for a given seed. XOR gates are simulated as exclusive OR (exactly one input), unlike OpenFTA; `xor_exclusive` then carries a note saying so. PRIORITY-AND gates are simulated in order (inputs failing from left to right), unlike OpenFTA; `priority_and` then carries a note saying so.",
             obj(
                 json!({ "doc": doc, "trials": {"type":"integer","minimum":1}, "seed": {"type":"integer","minimum":0}, "unit_time": unit,
                       "method": {"type":"string","enum":["first_failure","direct"],"description":"first_failure (default, OpenFTA's fast method) or direct."} }),

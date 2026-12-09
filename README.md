@@ -135,6 +135,7 @@ Java 21 baseline of the original: <https://github.com/andy778/OpenFTA/tree/dev>.
 - [x] Text format `.ftt` (docs/TEXT-FORMAT.md): tree and event database in one plain-text file, PFTA-style paragraphs, for writing by hand and diffing; `ftar convert` to and from `.fta`/`.ped`, opened and saved by the GUI, CLI and MCP tools, lossless for every OpenFTA example
 - [x] Minimal cut sets with OpenFTA semantics (XOR read as OR, analysed/not-analysed conditions, order limit)
 - [x] XOR as a true exclusive OR: exact top probability (binary decision diagram) and Monte Carlo, unlike OpenFTA
+- [x] PRIORITY-AND in order (inputs failing left to right): top probability and Monte Carlo, unlike OpenFTA; the analysis falls back to AND when a gate's inputs share events
 - [x] Exact top-event probability by inclusion-exclusion with per-term bounds, failure-rate (`L`) events via unit time, event importance
 - [x] Monte Carlo simulation (reproducible per seed)
 - [x] PFTA compatibility (docs/TEXT-FORMAT.md): `.ftt` reads and writes [PFTA](https://github.com/public-fta/pfta)'s files (time-dependent `Fixed`/`ConstantRate`/`True`/`False` models, shared `Model:`s, parameter distributions, `VOTE(k)` and `NULL` gates, several top gates); `ftar time` quantifies q(t), ω(t) and rate over time with sampled uncertainty as PFTA does, with PFTA's importance measures (Birnbaum, criticality, Fussell–Vesely, prognostic, RAW, RRW), and writes its `.tsv` tables (also MCP/automation `analysis_time`); checked against an exact oracle (docs/VERIFICATION.md)

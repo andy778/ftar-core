@@ -205,8 +205,8 @@ fn print_probability(proj: &Project, o: &AnalysisOptions) -> Result<(), String> 
     if r.xor_exclusive {
         println!("\n{}", ftar_core::analysis::XOR_EXCLUSIVE);
     }
-    if r.priority_and_as_and {
-        println!("\n{}", ftar_core::analysis::PRIORITY_AND_AS_AND);
+    if let Some(reading) = r.priority_and {
+        println!("\n{}", reading.note());
     }
     println!(
         "\nPrimary event analysis:\n {:<15} {:<20} Importance",
