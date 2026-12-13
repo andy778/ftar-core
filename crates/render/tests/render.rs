@@ -108,6 +108,15 @@ fn png_has_the_expected_size_and_real_content() {
 }
 
 #[test]
+fn text_is_drawn_with_system_fonts() {
+    // Labels are the drawing's text: without fonts resvg drops them silently.
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="50"><text x="5" y="35" font-family="sans-serif" font-size="30">Pump</text></svg>"#;
+    let img = decode(&svg_to_png(svg, 1.0).unwrap());
+    let ink = img.pixels().iter().filter(|c| c.alpha() > 0).count();
+    assert!(ink > 100, "text was not drawn: {ink} pixels");
+}
+
+#[test]
 fn transparent_background_option() {
     let p = load("theatre.fta");
     let svg = tree_svg(
