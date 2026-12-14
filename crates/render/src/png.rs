@@ -1,7 +1,7 @@
 //! SVG to PNG with resvg.
 
 use std::fmt;
-use std::sync::{Arc, OnceLock};
+use std::sync::LazyLock;
 
 use resvg::{tiny_skia, usvg};
 
@@ -30,16 +30,11 @@ impl fmt::Display for RenderError {
 
 impl std::error::Error for RenderError {}
 
-/// System fonts, loaded once (scanning them is slow).
-fn fonts() -> Arc<usvg::fontdb::Database> {
-    static FONTS: OnceLock<Arc<usvg::fontdb::Database>> = OnceLock::new();
-    FONTS
-        .get_or_init(|| {
-            let mut db = usvg::fontdb::Database::new();
-            db.load_system_fonts();
-            Arc::new(db)
-        })
-        .clone()
+/// System fonts, loaded once and only when text first needs one (scanning them
+/// is slow).
+fn fonts() -> &'static usvg::FontdbResolver {
+    static FONTS: LazyLock<usvg::FontdbResolver> = LazyLock::new(usvg::FontdbResolver::system);
+    &FONTS
 }
 
 /// Rasterise `svg` at `scale` and encode it as PNG.
@@ -86,11 +81,12 @@ fn rasterise(svg: &str, scale: f32) -> Result<tiny_skia::Pixmap, RenderError> {
     if !(scale.is_finite() && scale > 0.0) {
         return Err(RenderError::Size("scale must be a positive number".into()));
     }
-    let opt = usvg::Options {
-        fontdb: fonts(),
+    let resolvers = usvg::Resolvers {
+        font: fonts(),
         ..Default::default()
     };
-    let tree = usvg::Tree::from_str(svg, &opt).map_err(|e| RenderError::Svg(e.to_string()))?;
+    let tree = usvg::Tree::from_str(svg, &usvg::Options::default(), &resolvers)
+        .map_err(|e| RenderError::Svg(e.to_string()))?;
     let size = tree.size();
     let w = (size.width() * scale).ceil();
     let h = (size.height() * scale).ceil();
