@@ -17,6 +17,9 @@ Every `.fta`, `.ped`, script and keystroke is untrusted input. In non-test code:
 
 ## 4. Tests are the contract
 - Properties and a brute-force oracle (`tests/verify.rs`) beat hand-written expectations.
+- An oracle computes from first principles. It never reuses a value or formula from the code under test: one that divided by the code's own top probability confirmed the importance bug instead of catching it (#224).
+- Do not skip or loosen a check unless the reason applies to that very quantity. Say why in a comment.
+- Test the invariants of a result, not only examples: bounds, limits, sums (one cut set holding every event gives 100%).
 - Compare against the original engine's behaviour; record discrepancies in `docs/VERIFICATION.md`.
 - GUI changes need a headless test (`egui_kittest`) in `apps/ftar-gui/tests`. Widgets must have accessible names; the harness fails otherwise.
 - Prove a new test fails without the fix.
@@ -36,3 +39,8 @@ Fixing the reported case is not enough; stop the same kind of bug from coming ba
 - Search for other places with the same cause, and fix them or file an issue.
 - Add a guard against the class, strongest first: a type or function that makes the mistake impossible, then an automated check (`cargo xtask ci`), then test cases that cover the neighbouring cases too. A written rule is the last resort.
 - If no guard is worth its cost, say so and why in that section.
+
+## 9. Changing what a value means
+- Give a value with a new meaning its own name or field. Never repurpose a variable or field that other code still reads in its old meaning (#224: `top` became the exact value, while the importances still divided by it as the cut sets' value).
+- Before changing what a value means, find every reader and decide for each which meaning it needs.
+- When a result mixes readings (the exact top beside cut sets that read XOR as OR and PRIORITY-AND as AND), every number says which one it uses, and a test pins each number to its reading.

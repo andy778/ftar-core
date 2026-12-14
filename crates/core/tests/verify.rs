@@ -472,8 +472,7 @@ fn check(
         assert!(r.exact, "{label}: report not exact");
         let expanded = r.partial_sums.last().copied().unwrap_or(0.0);
         close(expanded, exact, &format!("expansion (order {lim})"), label);
-        let (top, in_order) = check_top(label, lim, &r, &o, &p, ordered.as_ref(), xor, exact);
-        let loose = in_order;
+        let (_, in_order) = check_top(label, lim, &r, &o, &p, ordered.as_ref(), xor, exact);
         if xor {
             assert!(r.xor_exclusive, "{label}: XOR note");
         } else if lim == usize::MAX && !in_order {
@@ -526,20 +525,21 @@ fn check(
                 &format!("contribution of {}", e.id),
                 label,
             );
-            let pct = if top > 0.0 {
-                100.0 * contrib / top
+            // Over the cut sets' own probability, not the XOR or ordered top:
+            // the contributions read those gates as OR and AND (#224).
+            let pct = if exact > 0.0 {
+                100.0 * contrib / exact
             } else {
                 0.0
             };
             // A subnormal top (products like 1e-300 * 1e-12 * ...) is 0 or a few
             // ulps depending on summation order, so a ratio of it means nothing.
-            if top < f64::MIN_POSITIVE || (loose && ordered.is_none()) {
+            if exact < f64::MIN_POSITIVE {
                 continue;
             }
-            close_to(
+            close(
                 e.importance_pct,
                 pct,
-                if loose { 1e-5 } else { 1e-9 },
                 &format!("importance of {}", e.id),
                 label,
             );

@@ -771,7 +771,10 @@ pub struct EventImportance {
     pub id: String,
     /// Sum of the probabilities of the cut sets containing the event.
     pub contribution: f64,
-    /// `100 * contribution / top`.
+    /// `100 * contribution / P`, where `P` is the top probability of the
+    /// cut sets (the last partial sum), as in OpenFTA. That is
+    /// [`ProbabilityReport::top`] except when a XOR or PRIORITY-AND gate gave
+    /// `top` its exact value, which the cut sets cannot express (#224).
     pub importance_pct: f64,
 }
 
@@ -870,6 +873,9 @@ pub fn probability_report(
     // The exact value of the tree comes from its Boolean function (#201).
     let xor_exclusive = tree.has(EventType::Xor);
     let mut exact = terms.len() == n_sets;
+    // The importances divide by this one: the cut sets' own top, which reads
+    // XOR as OR and PRIORITY-AND as AND like the contributions do (#224).
+    let cut_set_top = top;
     if xor_exclusive {
         top = match crate::boolean::Expr::compile(tree, &ids)? {
             Some(e) => e.probability(&probs)?,
@@ -897,8 +903,8 @@ pub fn probability_report(
         .map(|(id, contribution)| EventImportance {
             id: id.clone(),
             contribution,
-            importance_pct: if top > 0.0 {
-                100.0 * contribution / top
+            importance_pct: if cut_set_top > 0.0 {
+                100.0 * contribution / cut_set_top
             } else {
                 0.0
             },
