@@ -172,3 +172,16 @@ fn a_plain_and_carries_no_note() {
     let text = monte_carlo_report_text("and", "t", 1.0, &r, &failure_statistics_from_modes(&r));
     assert!(!text.contains("PRIORITY-AND"), "{text}");
 }
+
+/// The importances divide the cut sets' contributions by the cut sets' own
+/// top, not by the ordered value, so no event exceeds 100% (#224).
+#[test]
+fn importances_stay_within_the_cut_sets() {
+    let (tree, db) = pand("A, B", 0.1, 0.5);
+    let r = probability_report(&tree, &db, &ProbabilityOptions::default()).unwrap();
+    assert!((r.top - 0.022_571).abs() < 1e-6, "{}", r.top);
+    for e in &r.events {
+        assert!((e.contribution - 0.05).abs() < 1e-12, "{e:?}");
+        assert!((e.importance_pct - 100.0).abs() < 1e-9, "{e:?}");
+    }
+}
