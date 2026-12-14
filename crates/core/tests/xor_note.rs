@@ -133,3 +133,15 @@ fn monte_carlo_simulates_a_xor_as_exclusive_or() {
         assert!(!text.contains(XOR_EXCLUSIVE_MC), "{text}");
     }
 }
+
+/// The importances read XOR as OR, like the cut sets they come from:
+/// 0.5 / 0.75, not 0.5 / 0.5 (#224).
+#[test]
+fn importances_read_xor_as_or() {
+    let (tree, db) = gate_of_two("XOR", 0.5, 0.5);
+    let r = probability_report(&tree, &db, &ProbabilityOptions::default()).unwrap();
+    assert!((r.top - 0.5).abs() < 1e-12);
+    for e in &r.events {
+        assert!((e.importance_pct - 200.0 / 3.0).abs() < 1e-9, "{e:?}");
+    }
+}

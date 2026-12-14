@@ -35,7 +35,7 @@ From the truth table it derives and compares with the library:
 * (a) minimal cut sets = minimal true points (also for order limits 1..4),
 * (b) exact top probability = sum over the truth table (also with order limits, and "L" events at several unit times),
   plus the alternating upper/lower bound property of the inclusion-exclusion partial sums,
-* (c) importance contribution = sum of the probabilities of the cut sets containing the event, importance = 100 * contribution / top,
+* (c) importance contribution = sum of the probabilities of the cut sets containing the event, importance = 100 * contribution / P(union of the cut sets) (#224),
 * Monte Carlo estimates (top probability and per-event joint failure frequency) against the exact values (6 sigma).
 
 Inputs: 300 seeded random trees (own PRNG; shared events, nested intermediates/gates of all five kinds,
