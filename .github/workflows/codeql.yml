@@ -47,9 +47,12 @@ jobs:
           set -euo pipefail
           if [ "$EVENT" != "pull_request" ] || [ "$LANGUAGE" != "rust" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           files=$(git diff --name-only HEAD^1 HEAD)
-          if grep -qE '\.rs$|(^|/)Cargo\.(toml|lock)$|^\.github/workflows/codeql\.yml$' <<< "$files"; then code=true; else code=false; fi
+          # Not Cargo.lock: with `build-mode: none` CodeQL analyses our own sources only, so a
+          # lockfile-only change (a Dependabot patch bump) cannot change its results. Pushes to
+          # master and the weekly run still analyse every commit (#236).
+          if grep -qE '\.rs$|(^|/)Cargo\.toml$|^\.github/workflows/codeql\.yml$' <<< "$files"; then code=true; else code=false; fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
-          [ "$code" = true ] || echo "No Rust code or Cargo manifest changed: skipped." >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" = true ] || echo "No Rust code or Cargo.toml changed: skipped." >> "$GITHUB_STEP_SUMMARY"
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: steps.changes.outputs.code == 'true'
         with:
