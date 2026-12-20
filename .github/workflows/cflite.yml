@@ -55,6 +55,11 @@ jobs:
           language: rust
           sanitizer: address
           github-token: ${{ secrets.GITHUB_TOKEN }}
+          # Fuzz every target. Dropping the "unaffected" ones needs a coverage report, which this
+          # repo never uploads; looking for it paged through the artifacts API until the token's
+          # quota ran out (15 minutes, and every other workflow's API calls failed for the hour).
+          # Without a report all targets were kept anyway, so the fuzzing is the same.
+          keep-unaffected-fuzz-targets: true
       - name: Run fuzzers
         if: steps.changes.outputs.code == 'true'
         uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1

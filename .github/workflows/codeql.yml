@@ -64,3 +64,6 @@ jobs:
         if: steps.changes.outputs.code == 'true'
         with:
           category: /language:${{ matrix.language }}
+          # Upload, then stop: waiting polls the code-scanning API until GitHub has processed the
+          # SARIF, and the Actions token's API quota is shared by every workflow (#234).
+          wait-for-processing: false

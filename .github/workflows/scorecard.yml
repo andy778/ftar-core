@@ -1,8 +1,9 @@
 name: Scorecard
 
+# Weekly, not on every push to master: one run makes many API calls with the Actions
+# token, whose quota every workflow shares, and on 2026-12-20 it waited 6 minutes for that quota
+# (#234). The score changes with repository settings far more than with commits.
 on:
-  push:
-    branches: [master]
   schedule:
     - cron: "23 4 * * 1"
   branch_protection_rule:
@@ -47,3 +48,6 @@ jobs:
         uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: results.sarif
+          # Upload, then stop: waiting polls the code-scanning API until GitHub has processed the
+          # SARIF, and the Actions token's API quota is shared by every workflow (#234).
+          wait-for-processing: false
