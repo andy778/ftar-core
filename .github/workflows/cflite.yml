@@ -2,7 +2,8 @@ name: Fuzzing
 
 # ClusterFuzzLite runs the cargo-fuzz targets in fuzz/ (see fuzz/README.md).
 # * pull requests: fuzz the change for 5 minutes, with AddressSanitizer (skipped, and passing,
-#   when the PR changes no Rust code, manifest or fuzz setup)
+#   when the PR changes no Rust code, Cargo.toml or fuzz setup: a Cargo.lock-only bump is left
+#   to the batch run)
 # * weekly / manual: a longer batch run
 on:
   pull_request:
@@ -41,9 +42,11 @@ jobs:
           set -euo pipefail
           if [ "$EVENT" != "pull_request" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           files=$(git diff --name-only HEAD^1 HEAD)
-          if grep -qE '\.rs$|(^|/)Cargo\.(toml|lock)$|^fuzz/|^\.clusterfuzzlite/|^\.github/workflows/cflite\.yml$' <<< "$files"; then code=true; else code=false; fi
+          # Not Cargo.lock: a lockfile-only change is a dependency bump, which the weekly batch
+          # run fuzzes, rather than five minutes on every Dependabot PR (#236).
+          if grep -qE '\.rs$|(^|/)Cargo\.toml$|^fuzz/|^\.clusterfuzzlite/|^\.github/workflows/cflite\.yml$' <<< "$files"; then code=true; else code=false; fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
-          [ "$code" = true ] || echo "No Rust code, Cargo manifest or fuzz setup changed: skipped." >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" = true ] || echo "No Rust code, Cargo.toml or fuzz setup changed: skipped." >> "$GITHUB_STEP_SUMMARY"
       - name: Build fuzzers
         if: steps.changes.outputs.code == 'true'
         id: build
