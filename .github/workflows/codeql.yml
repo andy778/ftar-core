@@ -25,33 +25,31 @@ jobs:
       contents: read
       security-events: write # upload results to code scanning
       actions: read
-      pull-requests: read # list the PR's changed files
     strategy:
       fail-fast: false
       matrix:
         language: [rust, actions]
     steps:
+      # A pull request is checked out as its merge commit, whose first parent is the base branch:
+      # depth 2 is enough to list the PR's changed files with git, without the GitHub API (#232).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
       # Required check: a `paths:` filter would leave it pending and block the merge, so the job
       # always runs and skips the work when a pull request changes nothing that CodeQL analyses.
       - name: Does the change touch Rust code?
         id: changes
         env:
-          GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
-          PR: ${{ github.event.pull_request.number }}
-          REPO: ${{ github.repository }}
           LANGUAGE: ${{ matrix.language }}
         run: |
           set -euo pipefail
           if [ "$EVENT" != "pull_request" ] || [ "$LANGUAGE" != "rust" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-          files=$(gh api --paginate "repos/${REPO}/pulls/${PR}/files" --jq '.[].filename')
+          files=$(git diff --name-only HEAD^1 HEAD)
           if grep -qE '\.rs$|(^|/)Cargo\.(toml|lock)$|^\.github/workflows/codeql\.yml$' <<< "$files"; then code=true; else code=false; fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
           [ "$code" = true ] || echo "No Rust code or Cargo manifest changed: skipped." >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.changes.outputs.code == 'true'
-        with:
-          persist-credentials: false
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: steps.changes.outputs.code == 'true'
         with:
