@@ -38,11 +38,13 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: coverage
+          # Only master saves: pull request caches crowded master's out of the 10 GB limit.
+          save-if: ${{ github.ref == 'refs/heads/master' }}
       - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-nextest@0.9.150,cargo-llvm-cov@0.9.2
       - name: Linux GUI build deps
-        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libgtk-3-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev
+        uses: ./.github/actions/linux-gui-deps
       - name: Run the tests with coverage
         run: cargo llvm-cov nextest --workspace --exclude xtask --no-report
       - name: Reports

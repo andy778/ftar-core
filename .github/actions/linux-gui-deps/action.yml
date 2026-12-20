@@ -1,0 +1,17 @@
+name: Linux GUI build deps
+description: >-
+  The X11, Wayland and GTK headers the GUI crates (eframe, rfd) build against, on an Ubuntu
+  runner. One copy for every workflow that builds the workspace on Linux.
+runs:
+  using: composite
+  steps:
+    - name: Install the GUI build deps
+      shell: bash
+      run: |
+        set -euo pipefail
+        # man-db rebuilds its index after every install, seconds nobody reads; recommended
+        # packages are not needed to build against the headers.
+        sudo rm -f /var/lib/man-db/auto-update
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq --no-install-recommends \
+          libxkbcommon-dev libwayland-dev libgtk-3-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev
