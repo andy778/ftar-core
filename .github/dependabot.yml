@@ -1,11 +1,14 @@
 # Keeps Cargo dependencies and GitHub Actions (pinned by SHA) up to date.
 # Minor and patch bumps are grouped to keep PR noise low; majors arrive one per PR.
+# The cooldown leaves a week for a bad release to be noticed; security updates skip it.
 version: 2
 updates:
   - package-ecosystem: cargo
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: deps
@@ -17,6 +20,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: ci
     groups:
