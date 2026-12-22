@@ -1,0 +1,5 @@
+# Runner labels actionlint does not know yet.
+self-hosted-runner:
+  labels:
+    # GitHub-hosted, technical preview (#246).
+    - ubuntu-24.04-firewall
