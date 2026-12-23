@@ -19,6 +19,8 @@ cargo +nightly fuzz run parse_fta fuzz/corpus/parse_fta -- -max_total_time=60
 ```
 
 Seed corpora are in `fuzz/corpus/<target>` (from `crates/core/tests/data`).
-CI runs short sessions with ClusterFuzzLite (`.clusterfuzzlite/`,
-`.github/workflows/cflite.yml`). Every crash it finds gets a regression test in
-the affected crate (AGENTS.md §3).
+CI (`.github/workflows/fuzz.yml`) runs every target in its own job: 5 minutes each on
+a pull request, 30 minutes each weekly. The weekly run saves the corpora it grows as
+`cifuzz-corpus-<target>` artifacts, and every run starts from them. A crash fails the
+check, and the crashing input is attached to the run as `crash-<target>`. Every crash
+gets a regression test in the affected crate (AGENTS.md §3).

@@ -116,7 +116,7 @@ FTAR_UPDATE_GOLDEN=1 cargo test -p ftar-cli --test golden
   squash or merge commits made by GitHub are signed for you.
 - Changes to `.github/workflows` go in their own PR, never mixed into a feature PR.
 - Open a PR into `master` and fill in the template. Required checks: `cargo xtask ci` on Linux and
-  Windows, `cargo deny`, CodeQL and ClusterFuzzLite. All review threads must be resolved before merging.
+  Windows, `cargo deny`, CodeQL and fuzzing. All review threads must be resolved before merging.
 
 ## Code of conduct
 
