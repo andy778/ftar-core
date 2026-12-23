@@ -23,8 +23,9 @@ jobs:
   zizmor:
     name: zizmor
     # Trial of GitHub's egress firewall (technical preview, #246): records where the job connects to,
-    # in the run summary and an artifact. Mode in .github/egress-firewall.yaml, which the firewall
-    # reads with `contents: read`. If it breaks the job, go back to ubuntu-latest.
+    # in the run summary and an artifact. The runner label alone does that and blocks nothing;
+    # blocking needs a policy in .github/egress-firewall.yaml, the only place the firewall reads.
+    # If it breaks the job, go back to ubuntu-latest.
     runs-on: ubuntu-24.04-firewall
     timeout-minutes: 10
     steps:
