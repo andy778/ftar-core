@@ -4,7 +4,8 @@
 version: 2
 updates:
   - package-ecosystem: cargo
-    directory: /
+    # fuzz/ has its own Cargo.lock (#248).
+    directories: [/, /fuzz]
     schedule:
       interval: weekly
     cooldown:
