@@ -1,0 +1,44 @@
+name: Workflow audit
+
+# zizmor over the workflows, the local action and dependabot.yml: finds security problems that
+# actionlint does not look for, such as a poisoned cache reaching a release (#242). Fails on medium
+# severity and above; low findings are style hints here. Seconds, no Rust build. Locally:
+# `uvx zizmor@1.33.1 --min-severity medium --strict-collection .github` (same version as below).
+on:
+  push:
+    branches: [master]
+    paths: [".github/**"]
+  pull_request:
+    paths: [".github/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zizmor-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  zizmor:
+    name: zizmor
+    # Trial of GitHub's egress firewall (technical preview, #246): records where the job connects to,
+    # in the run summary and an artifact. The runner label alone does that and blocks nothing;
+    # blocking needs a policy in .github/egress-firewall.yaml, the only place the firewall reads.
+    # If it breaks the job, go back to ubuntu-latest.
+    runs-on: ubuntu-24.04-firewall
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: zizmor@1.33.1
+      # The token is for the online audits (known-vulnerable actions, SHAs that are not in the
+      # action's own repository): about a dozen API calls. Strict collection fails on a file zizmor
+      # cannot parse instead of skipping it.
+      - name: zizmor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: zizmor --color=always --min-severity medium --strict-collection .github
