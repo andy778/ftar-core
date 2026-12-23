@@ -1,0 +1,180 @@
+name: Fuzzing
+
+# Runs every cargo-fuzz target in fuzz/ (see fuzz/README.md) with AddressSanitizer, one job each.
+# * pull requests: 5 minutes per target (skipped, and passing, when the PR changes no Rust code,
+#   Cargo.toml or fuzz setup: a Cargo.lock-only bump is left to the batch run)
+# * weekly / manual: 30 minutes per target; on master it also saves the grown corpora, which every
+#   later run starts from
+on:
+  pull_request:
+  schedule:
+    - cron: "11 2 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  changes:
+    name: Fuzz targets
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
+      targets: ${{ steps.targets.outputs.targets }}
+    steps:
+      # A pull request is checked out as its merge commit, whose first parent is the base branch:
+      # depth 2 is enough to list the PR's changed files with git, without the GitHub API (#232).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Does the change touch code that is fuzzed?
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != "pull_request" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          files=$(git diff --name-only HEAD^1 HEAD)
+          # Not Cargo.lock: a lockfile-only change is a dependency bump, which the weekly batch
+          # run fuzzes, rather than five minutes on every Dependabot PR (#236).
+          if grep -qE '\.rs$|(^|/)Cargo\.toml$|^fuzz/|^\.github/workflows/fuzz\.yml$' <<< "$files"; then code=true; else code=false; fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ "$code" = true ] || echo "No Rust code, Cargo.toml or fuzz setup changed: skipped." >> "$GITHUB_STEP_SUMMARY"
+      # Read from the tree, so a new target cannot be left out of the matrix.
+      - name: List the fuzz targets
+        id: targets
+        run: |
+          set -euo pipefail
+          targets=$(basename -s .rs -a fuzz/fuzz_targets/*.rs | jq -Rnc '[inputs]')
+          echo "targets=$targets" | tee -a "$GITHUB_OUTPUT"
+
+  fuzz:
+    name: Fuzz ${{ matrix.target }}
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read # download the saved corpus
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.changes.outputs.targets) }}
+    env:
+      TARGET: ${{ matrix.target }}
+      # The prebuilt cargo-fuzz is a musl binary and would build for musl, which has no sanitizers.
+      TRIPLE: x86_64-unknown-linux-gnu
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Sanitizers need nightly. Pinned, so a new nightly cannot break the check; it must stay newer
+      # than `rust-version` in Cargo.toml.
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: nightly-2026-11-01
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: fuzz
+          shared-key: fuzz
+          # Only master saves: pull request caches crowded master's out of the 10 GB limit.
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - name: Install cargo-fuzz
+        env:
+          VERSION: 0.13.2
+          SHA256: b5b704018b63e0f151c17a057ac53b5111e1db545d1b9f72fee79f08a545931c
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -sSfL --retry 3 -o cargo-fuzz.tar.gz \
+            "https://github.com/rust-fuzz/cargo-fuzz/releases/download/${VERSION}/cargo-fuzz-${VERSION}-x86_64-unknown-linux-musl.tar.gz"
+          echo "$SHA256  cargo-fuzz.tar.gz" | sha256sum --check
+          mkdir -p "$HOME/.cargo/bin"
+          tar -xzf cargo-fuzz.tar.gz -C "$HOME/.cargo/bin" cargo-fuzz
+      - name: Build
+        run: cargo fuzz build -O --target "$TRIPLE" "$TARGET"
+      # An artifact, not the Actions cache, which drops entries unused for 7 days. Only artifacts
+      # from this repository's master count: a fork's pull request can upload one of the same name.
+      - name: Get the saved corpus
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          corpus="$RUNNER_TEMP/corpus"
+          mkdir -p "$corpus"
+          fetch() {
+            local id
+            id=$(gh api "repos/$REPO/actions/artifacts?name=cifuzz-corpus-$TARGET&per_page=100" --jq '
+              [.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "master"
+                and .workflow_run.head_repository_id == .workflow_run.repository_id)]
+              | sort_by(.created_at) | last | .id // empty') || return 1
+            if [ -z "$id" ]; then echo "::warning::no saved corpus for $TARGET"; return 0; fi
+            gh api "repos/$REPO/actions/artifacts/$id/zip" > "$RUNNER_TEMP/corpus.zip" || return 1
+            unzip -oq "$RUNNER_TEMP/corpus.zip" -d "$RUNNER_TEMP" || return 1
+            tar -xf "$RUNNER_TEMP/cifuzz-corpus-$TARGET.tar" -C "$corpus" || return 1
+          }
+          if ! fetch; then
+            # An API outage must not block a pull request (#232), but a batch run would replace the
+            # saved corpus with a much smaller one.
+            [ "$EVENT" = pull_request ] || exit 1
+            echo "::warning::could not download the corpus for $TARGET, fuzzing from the seeds only"
+          fi
+          echo "$(find "$corpus" -type f | wc -l) saved inputs"
+      - name: Fuzz
+        env:
+          SECONDS_PER_TARGET: ${{ github.event_name == 'pull_request' && 300 || 1800 }}
+        run: |
+          set -euo pipefail
+          # New inputs go to the first directory; the seeds are only read.
+          cargo fuzz run -O --target "$TRIPLE" "$TARGET" "$RUNNER_TEMP/corpus" "fuzz/corpus/$TARGET" -- \
+            -max_total_time="$SECONDS_PER_TARGET" -timeout=25 -rss_limit_mb=2560 -print_final_stats=1
+      - name: Upload the crashing input
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: crash-${{ matrix.target }}
+          path: fuzz/artifacts/${{ matrix.target }}
+          if-no-files-found: ignore
+      - name: Pack the corpus
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        run: tar -cf "cifuzz-corpus-$TARGET.tar" -C "$RUNNER_TEMP/corpus" .
+      # The name and layout ClusterFuzzLite used, so the corpora it built up carry on.
+      - name: Save the corpus
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cifuzz-corpus-${{ matrix.target }}
+          path: cifuzz-corpus-${{ matrix.target }}.tar
+          retention-days: 90
+
+  # The required check: one name that always reports, however many targets there are and also when
+  # they are skipped. The name is the one the branch ruleset requires, from when ClusterFuzzLite ran
+  # the targets; renaming it here alone would block every merge.
+  result:
+    name: ClusterFuzzLite (${{ github.event_name == 'pull_request' && 'code-change' || 'batch' }})
+    needs: [changes, fuzz]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Did every target pass?
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+          FUZZ: ${{ needs.fuzz.result }}
+        run: |
+          echo "changes: $CHANGES, code to fuzz: $CODE, fuzz: $FUZZ"
+          [ "$CHANGES" = success ] || exit 1
+          if [ "$CODE" = true ]; then [ "$FUZZ" = success ]; else [ "$FUZZ" = skipped ]; fi

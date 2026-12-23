@@ -153,7 +153,7 @@ Java 21 baseline of the original: <https://github.com/andy778/OpenFTA/tree/dev>.
 - [x] Image export (PNG/SVG) and printing: `ftar-render` draws the tree headlessly; GUI File > Export image / Print; `ftar draw`; MCP/automation `tree_export`
 - [x] Page setup and print preview: page size, orientation, fit to one sheet or split across sheets (`ftar_render::page`); GUI File > Page setup and print preview; `ftar draw --page-size/--orientation/--fit/--sheet`; `tree_export` page options
 - [x] Bug report bundles: a zip of a tree with its `.ped`, transfer-in trees and saved reports, since GitHub refuses `.fta`/`.ped` attachments; GUI File > Export bug report bundle / Import bundle, `ftar bundle` / `ftar unbundle` (`ftar-bundle`)
-- [x] Fuzzing: cargo-fuzz targets for the `.fta`/`.ped` parsers, analysis and the MCP server, run on every PR by ClusterFuzzLite (fuzz/README.md)
+- [x] Fuzzing: cargo-fuzz targets for the `.fta`/`.ped` parsers, analysis and the MCP server, each run for 5 minutes on every PR that changes code (fuzz/README.md)
 
 ## Contributing
 

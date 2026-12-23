@@ -12,7 +12,7 @@ independent approving review. Until that changes, these take its place:
   pushes and branch deletion are blocked by a repository ruleset;
 - the required checks must pass on a branch that is up to date with `master`:
   `cargo xtask ci` on Linux and Windows (tests, clippy, formatting, layering),
-  `cargo deny`, CodeQL and ClusterFuzzLite;
+  `cargo deny`, CodeQL and fuzzing;
 - commits on `master` are signed, and all review threads must be resolved;
 - behaviour is pinned by tests and compared against the original OpenFTA engine
   ([docs/VERIFICATION.md](docs/VERIFICATION.md)).
