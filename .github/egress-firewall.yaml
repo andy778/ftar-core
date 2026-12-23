@@ -1,5 +1,0 @@
-# GitHub's egress firewall, for jobs on a `-firewall` runner only (today: zizmor.yml, #246).
-# `log` records outbound traffic and blocks nothing. Next steps: list the hosts under `allow:` and
-# use `audit`, then `enforce`.
-# https://github.com/github-early-access/actions-native-egress-firewall
-mode: log
