@@ -1,0 +1,22 @@
+# Advisories that OSV-Scanner, and the OpenSSF Scorecard Vulnerabilities check
+# that uses it, leave out for Cargo.lock.
+#
+# Only "unmaintained" notices for transitive dependencies belong here: deny.toml
+# leaves those to upstream too (`unmaintained = "workspace"`). Never list a real
+# vulnerability. Remove an entry once its crate is gone from Cargo.lock.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0192" # ttf-parser
+reason = "Unmaintained notice, not a vulnerability. Transitive through winit (sctk-adwaita, ab_glyph); for upstream to replace."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0370" # zvariant
+reason = "Unmaintained notice, not a vulnerability: merged into zbus 6. Transitive through accesskit; goes away when it moves to zbus 6."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0371" # zbus_names
+reason = "Unmaintained notice, not a vulnerability: merged into zbus 6. Transitive through accesskit; goes away when it moves to zbus 6."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0372" # zvariant_derive
+reason = "Unmaintained notice, not a vulnerability: merged into zbus 6. Transitive through accesskit; goes away when it moves to zbus 6."
